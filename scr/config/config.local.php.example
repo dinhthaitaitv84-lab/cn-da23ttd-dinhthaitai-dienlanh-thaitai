@@ -1,0 +1,14 @@
+<?php
+return [
+    'DB_HOST' => 'localhost',
+    'DB_NAME' => 'dienlanh_db',
+    'DB_USER' => 'root',
+    'DB_PASS' => '',
+    'DB_PORT' => 3306,
+    'BASE_URL' => '',
+    'BREVO_API_KEY' => '',
+    'MAIL_FROM_EMAIL' => '',
+    'MAIL_FROM_NAME' => 'Điện Lạnh Tại Nhà',
+    'MAIL_CODE_TTL_MINUTES' => 10,
+    'MAIL_CODE_HASH_KEY' => '',
+];

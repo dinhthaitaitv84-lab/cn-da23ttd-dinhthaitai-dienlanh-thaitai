@@ -21,6 +21,42 @@ CREATE TABLE IF NOT EXISTS users (
     KEY idx_users_role_status (role, status)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS activity_logs (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    actor_user_id INT UNSIGNED DEFAULT NULL,
+    actor_name VARCHAR(150) NOT NULL,
+    actor_role VARCHAR(20) NOT NULL,
+    event_label VARCHAR(150) NOT NULL,
+    route_path VARCHAR(255) NOT NULL,
+    http_method VARCHAR(10) NOT NULL,
+    response_code SMALLINT UNSIGNED NOT NULL DEFAULT 200,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    KEY idx_activity_logs_created_id (created_at, id),
+    KEY idx_activity_logs_role_created (actor_role, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS pending_registrations (
+    id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    email VARCHAR(191) NOT NULL,
+    full_name VARCHAR(150) NOT NULL,
+    phone VARCHAR(30) NOT NULL,
+    address VARCHAR(500) NOT NULL,
+    password_hash VARCHAR(255) NOT NULL,
+    code_hash CHAR(64) NOT NULL,
+    expires_at DATETIME NOT NULL,
+    attempts TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    last_sent_at DATETIME NOT NULL,
+    ip VARCHAR(45) DEFAULT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    resend_count TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    resend_window_started_at DATETIME NOT NULL,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_pending_registrations_email (email),
+    KEY idx_pending_registrations_expires_at (expires_at),
+    KEY idx_pending_registrations_ip_created (ip, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS support_conversations (
     id INT UNSIGNED NOT NULL AUTO_INCREMENT,
     customer_id INT UNSIGNED NOT NULL,
@@ -127,6 +163,10 @@ CREATE TABLE IF NOT EXISTS requests (
     priority ENUM('low', 'normal', 'high', 'urgent') NOT NULL DEFAULT 'normal',
     status ENUM('pending', 'received', 'checking', 'waiting_parts', 'repairing', 'quoted', 'completed', 'cancelled') NOT NULL DEFAULT 'pending',
     technician_id INT UNSIGNED DEFAULT NULL,
+    payment_status ENUM('unpaid', 'paid') NOT NULL DEFAULT 'unpaid',
+    payment_method ENUM('cash', 'transfer') DEFAULT NULL,
+    paid_amount DECIMAL(12, 2) DEFAULT NULL,
+    paid_at DATETIME DEFAULT NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (id),

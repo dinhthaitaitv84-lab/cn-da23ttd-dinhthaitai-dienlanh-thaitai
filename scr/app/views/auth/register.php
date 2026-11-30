@@ -1,5 +1,9 @@
 <section class="auth-layout auth-layout-register">
     <aside class="auth-promo auth-promo-register">
+        <a class="auth-promo-brand" href="<?= htmlspecialchars(url('/home'), ENT_QUOTES, 'UTF-8') ?>">
+            <span class="brand-mark"><?= icon('home-repair') ?></span>
+            <span class="brand-copy"><strong>Điện Lạnh Tại Nhà</strong></span>
+        </a>
         <p class="auth-promo-eyebrow">BẮT ĐẦU CÙNG CHÚNG TÔI</p>
         <h1>Chăm sóc thiết bị<br>tại nhà dễ dàng hơn.</h1>
         <p class="auth-promo-intro">Tạo tài khoản để gửi yêu cầu, lưu thiết bị và theo dõi lịch sử sửa chữa.</p>

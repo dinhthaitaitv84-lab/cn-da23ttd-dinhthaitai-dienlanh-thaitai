@@ -109,6 +109,54 @@ if (!$reflection->isPublic()
     exit;
 }
 
+$requestMethod = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
+$routePath = implode('/', $segments);
+$readOnlyPostRoutes = ['support/messages', 'support/inboxdata'];
+$routeKey = strtolower($segments[0] . '/' . $action);
+$isWriteRequest = in_array($requestMethod, ['POST', 'PUT', 'PATCH', 'DELETE'], true)
+    && !($requestMethod === 'POST' && in_array($routeKey, $readOnlyPostRoutes, true));
+$shouldLogActivity = $isWriteRequest
+    || ($segments[0] === 'auth' && $action === 'logout');
+if ($shouldLogActivity) {
+    $initialActor = isset($_SESSION['user']) && is_array($_SESSION['user'])
+        ? $_SESSION['user']
+        : [];
+    register_shutdown_function(function () use ($segments, $action, $routePath, $requestMethod, $initialActor) {
+        $actor = $initialActor;
+        if ($segments[0] === 'auth' && $action === 'login'
+            && isset($_SESSION['user']) && is_array($_SESSION['user'])) {
+            $actor = $_SESSION['user'];
+        }
+
+        $actorId = (int) ($actor['id'] ?? 0);
+        $actorRole = (string) ($actor['role'] ?? '');
+        if (!in_array($actorRole, ['admin', 'technician', 'customer'], true)) {
+            $actorRole = 'guest';
+        }
+        $actorName = trim((string) ($actor['full_name'] ?? ''));
+        if ($actorName === '') {
+            $actorName = $actorRole === 'guest' ? 'Khách chưa đăng nhập' : 'Tài khoản';
+        }
+        $responseCode = http_response_code();
+
+        try {
+            require_once __DIR__ . '/app/models/ActivityLogModel.php';
+            (new ActivityLogModel())->record(
+                $actorId > 0 ? $actorId : null,
+                $actorName,
+                $actorRole,
+                $segments[0],
+                $action,
+                $routePath,
+                $requestMethod,
+                is_int($responseCode) ? $responseCode : 200
+            );
+        } catch (Throwable $exception) {
+            app_log('Activity log recording failed: ' . $exception->getMessage());
+        }
+    });
+}
+
 $arguments = array_slice($segments, 2, 4);
 call_user_func_array([$controller, $action], $arguments);
 ?>

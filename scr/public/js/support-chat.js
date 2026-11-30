@@ -277,8 +277,10 @@ document.addEventListener('DOMContentLoaded', function () {
             }
             conversations.forEach(function (conversation) {
                 var link = document.createElement('a');
+                var unreadCount = Number(conversation.unread_count) || 0;
                 link.className = 'support-inbox-item' +
-                    (Number(conversation.id) === selectedConversationId ? ' is-active' : '');
+                    (Number(conversation.id) === selectedConversationId ? ' is-active' : '') +
+                    (unreadCount > 0 ? ' has-unread' : '');
                 link.dataset.conversationLink = String(conversation.id);
                 link.href = inboxUrl + '?conversation_id=' + encodeURIComponent(conversation.id);
 
@@ -299,13 +301,20 @@ document.addEventListener('DOMContentLoaded', function () {
                 copy.appendChild(name);
                 copy.appendChild(preview);
                 copy.appendChild(meta);
+                if (unreadCount > 0) {
+                    var unreadLabel = document.createElement('small');
+                    unreadLabel.className = 'support-unread-label';
+                    unreadLabel.textContent = 'Tin nhắn chưa đọc';
+                    copy.appendChild(unreadLabel);
+                }
 
                 link.appendChild(avatar);
                 link.appendChild(copy);
-                if (Number(conversation.unread_count) > 0) {
+                if (unreadCount > 0) {
                     var unread = document.createElement('span');
                     unread.className = 'support-unread-count';
-                    unread.textContent = String(conversation.unread_count);
+                    unread.textContent = String(unreadCount);
+                    unread.setAttribute('aria-label', unreadCount + ' tin nhắn chưa đọc');
                     link.appendChild(unread);
                 }
                 inboxList.appendChild(link);

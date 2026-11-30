@@ -7,14 +7,11 @@ if (!empty($messages)) {
     $lastMessageId = (int) ($lastMessage['id'] ?? 0);
 }
 ?>
-<div class="admin-heading support-page-heading">
-    <div>
-        <h1>Hỗ trợ khách hàng</h1>
-        <p>Trò chuyện trực tiếp và phản hồi các yêu cầu hỗ trợ.</p>
-    </div>
+<div class="page-header support-page-heading">
+    <p>Trò chuyện trực tiếp và phản hồi các yêu cầu hỗ trợ.</p>
 </div>
 
-<section class="support-admin-layout"
+<section class="support-admin-layout<?= $conversation ? ' has-selected-conversation' : '' ?>"
     data-support-admin
     data-base-url="<?= htmlspecialchars($baseUrl, ENT_QUOTES, 'UTF-8') ?>"
     data-csrf-token="<?= htmlspecialchars($this->csrfToken(), ENT_QUOTES, 'UTF-8') ?>"
@@ -38,9 +35,10 @@ if (!empty($messages)) {
                 <?php foreach ($conversations as $inboxConversation): ?>
                     <?php
                     $isSelected = (int) $inboxConversation['id'] === $conversationId;
+                    $unreadCount = (int) ($inboxConversation['unread_count'] ?? 0);
                     $statusText = $inboxConversation['status'] === 'open' ? 'Đang mở' : 'Đã kết thúc';
                     ?>
-                    <a class="support-inbox-item <?= $isSelected ? 'is-active' : '' ?>"
+                    <a class="support-inbox-item<?= $isSelected ? ' is-active' : '' ?><?= $unreadCount > 0 ? ' has-unread' : '' ?>"
                         href="<?= htmlspecialchars($baseUrl . '/support/inbox?conversation_id=' . (int) $inboxConversation['id'], ENT_QUOTES, 'UTF-8') ?>"
                         data-conversation-link="<?= (int) $inboxConversation['id'] ?>">
                         <span class="support-inbox-avatar"><?= htmlspecialchars(mb_strtoupper(mb_substr($inboxConversation['customer_name'], 0, 1, 'UTF-8'), 'UTF-8'), ENT_QUOTES, 'UTF-8') ?></span>
@@ -51,9 +49,10 @@ if (!empty($messages)) {
                                 <?= htmlspecialchars($statusText, ENT_QUOTES, 'UTF-8') ?>
                                 · <?= htmlspecialchars(date('d/m H:i', strtotime($inboxConversation['last_message_at'])), ENT_QUOTES, 'UTF-8') ?>
                             </small>
+                            <?php if ($unreadCount > 0): ?><small class="support-unread-label">Tin nhắn chưa đọc</small><?php endif; ?>
                         </span>
-                        <?php if ((int) $inboxConversation['unread_count'] > 0): ?>
-                            <span class="support-unread-count"><?= (int) $inboxConversation['unread_count'] ?></span>
+                        <?php if ($unreadCount > 0): ?>
+                            <span class="support-unread-count" aria-label="<?= $unreadCount ?> tin nhắn chưa đọc"><?= $unreadCount ?></span>
                         <?php endif; ?>
                     </a>
                 <?php endforeach; ?>
@@ -75,6 +74,7 @@ if (!empty($messages)) {
                         <small><?= htmlspecialchars($conversation['customer_phone'] ?: 'Khách hàng', ENT_QUOTES, 'UTF-8') ?></small>
                     </span>
                 </div>
+                <a class="support-mobile-inbox-link button button-outline" href="<?= htmlspecialchars($baseUrl . '/support/inbox', ENT_QUOTES, 'UTF-8') ?>">← Danh sách</a>
                 <div class="support-thread-actions">
                     <span class="support-thread-status <?= $conversationOpen ? 'is-open' : 'is-closed' ?>" data-chat-status><?= htmlspecialchars($statusText, ENT_QUOTES, 'UTF-8') ?></span>
                     <?php if ($conversationOpen): ?>

@@ -14,10 +14,6 @@ if ($userName === '' && (int) ($currentUser['id'] ?? 0) > 0) {
     }
 }
 $userEmail = trim((string) ($currentUser['email'] ?? ''));
-$avatarSource = $userName !== '' ? $userName : $userEmail;
-$avatarInitial = $avatarSource !== ''
-    ? mb_strtoupper(mb_substr($avatarSource, 0, 1, 'UTF-8'), 'UTF-8')
-    : '';
 if ($userName === '') {
     $userName = $userEmail;
 }
@@ -25,7 +21,7 @@ $role = $currentUser['role'] ?? '';
 $roleLabel = $role === 'admin' ? 'Quản trị viên' : 'Kỹ thuật viên';
 $dashboardUrl = $role === 'admin'
     ? url('/admin/dashboard')
-    : url('/technician/dashboard');
+    : url('/technicianWork/dashboard');
 $homeUrl = url('/home');
 $flashMessages = $this->getFlash();
 $currentRoute = trim((string) ($_GET['url'] ?? ''), '/');
@@ -44,7 +40,7 @@ $routeAliases = [
     'part/edit' => 'part/index',
     'technician/create' => 'technician/index',
     'technician/edit' => 'technician/index',
-    'technician/detail' => 'technician/jobs',
+    'technicianWork/detail' => 'technicianWork/jobs',
     'customer/detail' => 'customer/index',
 ];
 foreach ($routeAliases as $routePrefix => $navRoute) {
@@ -63,6 +59,7 @@ $routeTitles = [
     'services' => 'Dịch vụ',
     'technicians' => 'Kỹ thuật viên',
     'customers' => 'Khách hàng',
+    'activity' => 'Lịch sử hoạt động',
     'index' => 'Tổng quan',
     'parts' => 'Linh kiện',
 ];
@@ -79,13 +76,14 @@ $pageDescriptions = [
     'admin/categories' => 'Quản lý các nhóm dịch vụ hiện có.',
     'admin/services' => 'Quản lý danh sách dịch vụ và thông tin dịch vụ.',
     'report/index' => 'Tổng hợp doanh thu và hiệu quả hoạt động.',
-    'technician/dashboard' => 'Theo dõi công việc và lịch làm việc của bạn.',
+    'technicianWork/dashboard' => 'Theo dõi công việc và lịch làm việc của bạn.',
 ];
 $descriptionRoute = implode('/', array_slice($routeSegments, 0, 2));
 $pageDesc = $pageDesc ?? ($pageDescriptions[$descriptionRoute] ?? '');
 $pendingRequestCount = isset($stats['pending'])
     ? (int) $stats['pending']
     : ($role === 'admin' ? $this->model('AdminRequestModel')->countAll(['status' => 'pending']) : 0);
+$assignedJobCount = $role === 'technician' ? max(0, (int) ($assignedJobCount ?? 0)) : 0;
 $sidebarGroups = $role === 'admin'
     ? [
         ['KHÔNG GIAN QUẢN TRỊ', [
@@ -107,18 +105,24 @@ $sidebarGroups = $role === 'admin'
             ['Khách hàng', '/customer/index', 'user'],
         ]],
         ['BÁO CÁO', [
-            ['Tổng quan', '/report/index', 'chart'],
+            ['Báo cáo doanh thu', '/report/index', 'chart'],
             ['Dịch vụ', '/report/services', 'tool'],
             ['Kỹ thuật viên', '/report/technicians', 'users'],
             ['Trạng thái', '/report/status', 'chart'],
             ['Linh kiện', '/report/parts', 'cube'],
         ]],
+        ['HỆ THỐNG', [
+            ['Lịch sử hoạt động', '/activity/index', 'clock'],
+        ]],
     ]
     : [
         ['CÔNG VIỆC', [
-            ['Tổng quan', '/technician/dashboard', 'grid'],
-            ['Việc của tôi', '/technician/jobs', 'request'],
-            ['Lịch làm việc', '/technician/schedule', 'calendar'],
+            ['Tổng quan', '/technicianWork/dashboard', 'grid'],
+            ['Việc của tôi', '/technicianWork/jobs', 'request'],
+            ['Lịch làm việc', '/technicianWork/schedule', 'calendar'],
+        ]],
+        ['KHO', [
+            ['Linh kiện', '/technicianWork/parts', 'cube'],
         ]],
     ];
 ?>
@@ -133,10 +137,6 @@ $sidebarGroups = $role === 'admin'
 <body class="admin-layout <?= $role === 'technician' ? 'technician-layout' : '' ?>">
     <button class="admin-sidebar-overlay" type="button" aria-label="Đóng menu"></button>
     <aside class="admin-sidebar" id="admin-sidebar" aria-label="Điều hướng quản trị">
-        <a class="admin-sidebar-brand" href="<?= htmlspecialchars($dashboardUrl, ENT_QUOTES, 'UTF-8') ?>">
-            <span class="admin-brand-mark"><?= icon('snow') ?></span>
-            <span class="admin-brand-copy"><strong>Điện Lạnh</strong><small>TẠI NHÀ</small></span>
-        </a>
         <nav class="admin-sidebar-nav">
             <?php foreach ($sidebarGroups as [$groupTitle, $items]): ?>
                 <section class="admin-nav-group">
@@ -154,44 +154,40 @@ $sidebarGroups = $role === 'admin'
                         <a class="admin-nav-link <?= $isNavActive ? 'is-active' : '' ?>" href="<?= htmlspecialchars(url($url), ENT_QUOTES, 'UTF-8') ?>"<?= $isNavActive ? ' aria-current="page"' : '' ?>>
                             <?= icon($iconName) ?>
                             <?= htmlspecialchars($label, ENT_QUOTES, 'UTF-8') ?>
-                            <?php if ($label === 'Yêu cầu'): ?><span class="admin-nav-count"><?= (int) ($item[3] ?? 0) ?></span><?php endif; ?>
+                            <?php if ($label === 'Yêu cầu'): ?><span class="admin-nav-count"><?= (int) ($item[3] ?? 0) ?></span><?php elseif ($role === 'technician' && $label === 'Việc của tôi' && $assignedJobCount > 0): ?><span class="admin-nav-count" aria-label="<?= $assignedJobCount ?> việc đang được giao"><?= $assignedJobCount ?></span><?php endif; ?>
                         </a>
                     <?php endforeach; ?>
                 </section>
             <?php endforeach; ?>
+            <?php if ($role === 'technician'): ?>
+                <a class="admin-sidebar-home" href="<?= htmlspecialchars($homeUrl, ENT_QUOTES, 'UTF-8') ?>">
+                    <span>Xem trang chủ</span><?= icon('arrow') ?>
+                </a>
+            <?php endif; ?>
         </nav>
-        <a class="admin-sidebar-home" href="<?= htmlspecialchars($homeUrl, ENT_QUOTES, 'UTF-8') ?>">
-            <span>Xem trang chủ</span><?= icon('arrow') ?>
-        </a>
+        <?php if ($role !== 'technician'): ?>
+            <a class="admin-sidebar-home" href="<?= htmlspecialchars($homeUrl, ENT_QUOTES, 'UTF-8') ?>">
+                <span>Xem trang chủ</span><?= icon('arrow') ?>
+            </a>
+        <?php endif; ?>
     </aside>
     <div class="admin-shell">
         <header class="admin-topbar">
-            <button class="admin-menu-toggle" type="button" aria-label="Menu" aria-expanded="false" aria-controls="admin-sidebar">
-                Menu
-            </button>
-            <div class="admin-breadcrumb">
-                <a href="<?= htmlspecialchars($dashboardUrl, ENT_QUOTES, 'UTF-8') ?>"><?= $role === 'admin' ? 'Quản trị' : 'Kỹ thuật viên' ?></a>
-                <?= icon('chevron-right') ?>
-                <strong><?= htmlspecialchars($breadcrumb, ENT_QUOTES, 'UTF-8') ?></strong>
+            <div class="admin-topbar-left">
+                <button class="admin-menu-toggle" type="button" aria-label="Mở menu" aria-expanded="false" aria-controls="admin-sidebar">
+                    Menu
+                </button>
+                <h1 class="admin-topbar-title"><?= htmlspecialchars($pageTitle, ENT_QUOTES, 'UTF-8') ?></h1>
             </div>
-            <button class="button-outline admin-topbar-button" type="button" data-history-back data-fallback="<?= htmlspecialchars($dashboardUrl, ENT_QUOTES, 'UTF-8') ?>">Quay lại</button>
             <div class="admin-user-menu">
-                <button class="admin-user-trigger" type="button" aria-label="Mở menu tài khoản" aria-expanded="false" aria-controls="admin-user-dropdown">
-                    <span class="admin-user-avatar"><?= htmlspecialchars($avatarInitial, ENT_QUOTES, 'UTF-8') ?></span>
+                <button class="admin-user-trigger" type="button" aria-label="Mở menu tài khoản" aria-haspopup="true" aria-expanded="false" aria-controls="admin-user-dropdown">
                     <span class="admin-user-trigger-details">
                         <strong><?= htmlspecialchars((string) $userName, ENT_QUOTES, 'UTF-8') ?></strong>
-                        <small><?= htmlspecialchars($roleLabel, ENT_QUOTES, 'UTF-8') ?></small>
                     </span>
-                    <?= icon('chevron-down') ?>
                 </button>
                 <div class="admin-user-dropdown" id="admin-user-dropdown" hidden>
-                    <div class="admin-user-details">
-                        <div class="admin-user-dropdown-name"><?= htmlspecialchars((string) $userName, ENT_QUOTES, 'UTF-8') ?></div>
-                        <div class="admin-user-dropdown-role"><?= htmlspecialchars($roleLabel, ENT_QUOTES, 'UTF-8') ?></div>
-                        <div class="admin-user-dropdown-email"><?= htmlspecialchars($userEmail, ENT_QUOTES, 'UTF-8') ?></div>
-                    </div>
                     <div class="admin-user-dropdown-links">
-                        <a href="<?= htmlspecialchars(url('/profile/index'), ENT_QUOTES, 'UTF-8') ?>">Hồ sơ</a>
+                        <a href="<?= htmlspecialchars(url('/profile/index'), ENT_QUOTES, 'UTF-8') ?>">Hồ sơ cá nhân</a>
                         <a href="<?= htmlspecialchars(url('/auth/logout'), ENT_QUOTES, 'UTF-8') ?>">Đăng xuất</a>
                     </div>
                 </div>
@@ -199,8 +195,7 @@ $sidebarGroups = $role === 'admin'
         </header>
         <main class="admin-main">
             <?php if ($currentRoute === 'admin/dashboard'): ?>
-                <div class="page-heading page-head">
-                    <h1><?= htmlspecialchars($pageTitle, ENT_QUOTES, 'UTF-8') ?></h1>
+                <div class="page-header">
                     <p><?= htmlspecialchars($pageDesc, ENT_QUOTES, 'UTF-8') ?></p>
                 </div>
             <?php endif; ?>

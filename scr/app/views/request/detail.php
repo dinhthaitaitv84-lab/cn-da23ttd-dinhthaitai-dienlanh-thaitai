@@ -60,19 +60,19 @@
                             <tr>
                                 <td>Tiền công</td>
                                 <td>1</td>
-                                <td><?= number_format((float) $request['report']['labor_cost'], 0, ',', '.') ?> ₫</td>
-                                <td><?= number_format((float) $request['report']['labor_cost'], 0, ',', '.') ?> ₫</td>
+                                <td><?= number_format((float) $request['report']['labor_cost'], 0, ',', '.') ?>&nbsp;₫</td>
+                                <td><?= number_format((float) $request['report']['labor_cost'], 0, ',', '.') ?>&nbsp;₫</td>
                             </tr>
                             <?php foreach ($request['report_parts'] as $part): ?>
                                 <tr>
                                     <td><?= htmlspecialchars($part['name'], ENT_QUOTES, 'UTF-8') ?></td>
                                     <td><?= htmlspecialchars(rtrim(rtrim(number_format((float) $part['qty'], 2, '.', ''), '0'), '.'), ENT_QUOTES, 'UTF-8') ?> <?= htmlspecialchars($part['unit'], ENT_QUOTES, 'UTF-8') ?></td>
-                                    <td><?= number_format((float) $part['unit_price'], 0, ',', '.') ?> ₫</td>
-                                    <td><?= number_format((float) $part['qty'] * (float) $part['unit_price'], 0, ',', '.') ?> ₫</td>
+                                    <td><?= number_format((float) $part['unit_price'], 0, ',', '.') ?>&nbsp;₫</td>
+                                    <td><?= number_format((float) $part['qty'] * (float) $part['unit_price'], 0, ',', '.') ?>&nbsp;₫</td>
                                 </tr>
                             <?php endforeach; ?>
                         </tbody>
-                        <tfoot><tr><th colspan="3">Tổng tiền</th><th><?= number_format((float) $request['quote']['total_amount'], 0, ',', '.') ?> ₫</th></tr></tfoot>
+                        <tfoot><tr><th colspan="3">Tổng tiền</th><th><?= number_format((float) $request['quote']['total_amount'], 0, ',', '.') ?>&nbsp;₫</th></tr></tfoot>
                     </table>
                 </div>
                 <?php if (!empty($request['report']['cause'])): ?><p><strong>Nguyên nhân hư hỏng:</strong> <?= nl2br(htmlspecialchars($request['report']['cause'], ENT_QUOTES, 'UTF-8')) ?></p><?php endif; ?>
@@ -98,6 +98,12 @@
             <?php endif; ?>
         </section>
     <?php endif; ?>
+
+    <section class="card payment-summary-card">
+        <h2>Thanh toán</h2>
+        <p><strong>Trạng thái:</strong> <?= $request['payment_status'] === 'paid' ? 'Đã thu' : 'Chưa thu' ?></p>
+        <p><strong>Tổng tiền:</strong> <?= $request['collection_amount'] === null ? 'Chưa xác định' : number_format((float) $request['collection_amount'], 2, ',', '.') . '&nbsp;₫' ?></p>
+    </section>
 
     <?php if ($request['status'] === 'completed' && $warrantyExpiresAt !== null): ?>
         <section class="card warranty-card">

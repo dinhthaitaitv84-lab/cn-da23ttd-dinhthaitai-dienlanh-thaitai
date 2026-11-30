@@ -13,6 +13,13 @@ $configuration = [
     'DB_PORT' => getenv('DB_PORT') !== false ? (int) getenv('DB_PORT') : 3306,
     'BASE_URL' => getenv('BASE_URL') ?: getenv('APP_BASE_URL') ?: '',
     'TIMEZONE' => getenv('TIMEZONE') ?: 'Asia/Ho_Chi_Minh',
+    'BREVO_API_KEY' => getenv('BREVO_API_KEY') ?: '',
+    'MAIL_FROM_EMAIL' => getenv('MAIL_FROM_EMAIL') ?: '',
+    'MAIL_FROM_NAME' => getenv('MAIL_FROM_NAME') ?: 'Điện Lạnh Tại Nhà',
+    'MAIL_CODE_TTL_MINUTES' => getenv('MAIL_CODE_TTL_MINUTES') !== false
+        ? (int) getenv('MAIL_CODE_TTL_MINUTES')
+        : 10,
+    'MAIL_CODE_HASH_KEY' => getenv('MAIL_CODE_HASH_KEY') ?: '',
 ];
 
 $localConfigurationFile = __DIR__ . DIRECTORY_SEPARATOR . 'config.local.php';
@@ -25,6 +32,22 @@ if (is_file($localConfigurationFile)) {
 if (!in_array($configuration['APP_ENV'], ['development', 'production'], true)) {
     $configuration['APP_ENV'] = 'development';
 }
+$mailCodeTtl = filter_var($configuration['MAIL_CODE_TTL_MINUTES'], FILTER_VALIDATE_INT);
+$configuration['MAIL_CODE_TTL_MINUTES'] = $mailCodeTtl !== false && $mailCodeTtl >= 1
+    ? $mailCodeTtl
+    : 10;
+$configuration['BREVO_API_KEY'] = is_string($configuration['BREVO_API_KEY'])
+    ? trim($configuration['BREVO_API_KEY'])
+    : '';
+$configuration['MAIL_FROM_EMAIL'] = is_string($configuration['MAIL_FROM_EMAIL'])
+    ? trim($configuration['MAIL_FROM_EMAIL'])
+    : '';
+$configuration['MAIL_FROM_NAME'] = is_string($configuration['MAIL_FROM_NAME'])
+    ? trim($configuration['MAIL_FROM_NAME'])
+    : 'Điện Lạnh Tại Nhà';
+$configuration['MAIL_CODE_HASH_KEY'] = is_string($configuration['MAIL_CODE_HASH_KEY'])
+    ? $configuration['MAIL_CODE_HASH_KEY']
+    : '';
 
 $protocol = 'http';
 $forwardedProtocol = $_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '';

@@ -96,7 +96,8 @@ class AdminController extends Controller
     public function requestDetail($id = 0)
     {
         $this->authorize();
-        $request = $this->model('AdminRequestModel')->find((int) $id);
+        $model = $this->model('AdminRequestModel');
+        $request = $model->find((int) $id);
         if (!$request) {
             $this->setFlash('error', 'Không tìm thấy yêu cầu.');
             $this->redirect(url('/admin/requests'));
@@ -106,6 +107,7 @@ class AdminController extends Controller
             'title' => 'Yêu cầu ' . $request['code'],
             'request' => $request,
             'technicians' => $this->model('TechnicianModel')->getAssignable(),
+            'technicianSuggestions' => $model->suggestTechnicians((int) $id),
             'defaultStart' => date('Y-m-d\TH:i', $preferred),
             'defaultEnd' => date('Y-m-d\TH:i', $preferred + ((int) $request['est_minutes'] * 60)),
             'statusLabels' => [
@@ -201,6 +203,33 @@ class AdminController extends Controller
             'missing' => ['error', 'Không tìm thấy yêu cầu.'],
         ];
         $message = $messages[$result] ?? ['error', 'Không thể phân công yêu cầu.'];
+        $this->setFlash($message[0], $message[1]);
+        $this->redirect(url('/admin/requestDetail/' . (int) $id));
+    }
+
+    public function requestPayment($id = 0)
+    {
+        $this->authorize();
+        $this->verifyPost();
+        $paymentAction = $_POST['payment_action'] ?? '';
+        $paymentMethod = $_POST['payment_method'] ?? '';
+        $result = $this->model('AdminRequestModel')->setPaymentStatus(
+            (int) $id,
+            is_string($paymentAction) ? $paymentAction : '',
+            is_string($paymentMethod) ? $paymentMethod : '',
+            (int) $_SESSION['user']['id']
+        );
+        $messages = [
+            'paid' => ['success', 'Đã xác nhận thu tiền.'],
+            'unpaid' => ['success', 'Đã hủy xác nhận thu tiền.'],
+            'already_paid' => ['success', 'Khoản thu đã được xác nhận trước đó.'],
+            'already_unpaid' => ['success', 'Khoản thu hiện chưa được xác nhận.'],
+            'not_completed' => ['error', 'Chỉ có thể cập nhật thu tiền cho yêu cầu đã hoàn thành.'],
+            'amount' => ['error', 'Không thể xác định số tiền cần thu hợp lệ.'],
+            'invalid' => ['error', 'Thông tin thanh toán không hợp lệ.'],
+            'missing' => ['error', 'Không tìm thấy yêu cầu.'],
+        ];
+        $message = $messages[$result] ?? ['error', 'Không thể cập nhật trạng thái thu tiền.'];
         $this->setFlash($message[0], $message[1]);
         $this->redirect(url('/admin/requestDetail/' . (int) $id));
     }

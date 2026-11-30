@@ -12,7 +12,7 @@ class TechnicianWorkController extends Controller
     {
         if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !$this->verifyCsrf()) {
             $this->setFlash('error', 'Yêu cầu không hợp lệ hoặc phiên làm việc đã hết hạn.');
-            $this->redirect(url('/technician/dashboard'));
+            $this->redirect(url('/technicianWork/dashboard'));
         }
     }
 
@@ -21,14 +21,9 @@ class TechnicianWorkController extends Controller
         $job = $model->findJob((int) $requestId, (int) $technicianId);
         if (!$job) {
             $this->setFlash('error', 'Không tìm thấy công việc được phân công.');
-            $this->redirect(url('/technician/jobs'));
+            $this->redirect(url('/technicianWork/jobs'));
         }
         return $job;
-    }
-
-    public function index()
-    {
-        $this->dashboard();
     }
 
     public function dashboard()
@@ -38,8 +33,24 @@ class TechnicianWorkController extends Controller
             'title' => 'Trang chủ kỹ thuật viên',
             'stats' => $model->getDashboardStats($technicianId),
             'jobs' => $model->getRecentJobs($technicianId),
+            'upcomingEvents' => $model->getUpcomingSchedule($technicianId),
+            'assignedJobCount' => $model->countActiveJobs($technicianId),
             'statusLabels' => $this->statusLabels(),
         ]);
+    }
+
+    public function parts()
+    {
+        list($workModel, $technicianId) = $this->workContext();
+        $search = $this->queryString('search', 100);
+        $partModel = $this->model('PartModel');
+        $pagination = $this->paginationData($partModel->countInventory($search));
+        $this->view('technician/parts', [
+            'title' => 'Kho linh kiện',
+            'parts' => $partModel->getInventory($search, $pagination['perPage'], $pagination['offset']),
+            'search' => $search,
+            'assignedJobCount' => $workModel->countActiveJobs($technicianId),
+        ] + $pagination);
     }
 
     public function jobs()
@@ -60,6 +71,7 @@ class TechnicianWorkController extends Controller
             'statuses' => $statuses,
             'selectedStatus' => $status,
             'search' => $search,
+            'assignedJobCount' => $model->countActiveJobs($technicianId),
         ] + $pagination);
     }
 
@@ -70,6 +82,7 @@ class TechnicianWorkController extends Controller
         $this->view('technician/detail', [
             'title' => 'Công việc ' . $job['code'],
             'job' => $job,
+            'assignedJobCount' => $model->countActiveJobs($technicianId),
             'statusLabels' => $this->statusLabels(),
             'transitions' => [
                 'received' => ['checking' => 'Bắt đầu kiểm tra'],
@@ -106,7 +119,7 @@ class TechnicianWorkController extends Controller
         ];
         $message = $messages[$result] ?? ['error', 'Không thể cập nhật trạng thái.'];
         $this->setFlash($message[0], $message[1]);
-        $this->redirect(url('/technician/detail/' . (int) $id));
+        $this->redirect(url('/technicianWork/detail/' . (int) $id));
     }
 
     public function saveReport($id = 0)
@@ -149,7 +162,7 @@ class TechnicianWorkController extends Controller
         if (!$validLabor || $warranty === false || $warranty < 0 || $warranty > 65535
             || strlen($cause) > 65535 || strlen($solution) > 65535 || $parts === false) {
             $this->setFlash('error', 'Vui lòng kiểm tra nội dung biên bản, tiền công và thời gian bảo hành.');
-            $this->redirect(url('/technician/detail/' . (int) $id));
+            $this->redirect(url('/technicianWork/detail/' . (int) $id));
         }
         $result = $model->saveReport((int) $id, $technicianId, (int) $_SESSION['user']['id'], [
             'cause' => $cause,
@@ -169,7 +182,7 @@ class TechnicianWorkController extends Controller
         } else {
             $this->setFlash('error', 'Không tìm thấy công việc được phân công.');
         }
-        $this->redirect(url('/technician/detail/' . (int) $id));
+        $this->redirect(url('/technicianWork/detail/' . (int) $id));
     }
 
     public function createQuote($id = 0)
@@ -192,7 +205,31 @@ class TechnicianWorkController extends Controller
         } else {
             $this->setFlash('error', 'Không tìm thấy công việc được phân công.');
         }
-        $this->redirect(url('/technician/detail/' . (int) $id));
+        $this->redirect(url('/technicianWork/detail/' . (int) $id));
+    }
+
+    public function collectPayment($id = 0)
+    {
+        list($model, $technicianId) = $this->workContext();
+        $this->verifyPost();
+        $paymentMethod = $_POST['payment_method'] ?? '';
+        $result = $model->collectPayment(
+            (int) $id,
+            $technicianId,
+            (int) $_SESSION['user']['id'],
+            is_string($paymentMethod) ? $paymentMethod : ''
+        );
+        $messages = [
+            'paid' => ['success', 'Đã xác nhận thu tiền.'],
+            'already_paid' => ['success', 'Khoản thu đã được xác nhận trước đó.'],
+            'not_completed' => ['error', 'Chỉ có thể thu tiền sau khi yêu cầu hoàn thành.'],
+            'amount' => ['error', 'Không thể xác định số tiền cần thu hợp lệ.'],
+            'invalid' => ['error', 'Vui lòng chọn hình thức thu tiền hợp lệ.'],
+            'missing' => ['error', 'Không tìm thấy công việc được phân công.'],
+        ];
+        $message = $messages[$result] ?? ['error', 'Không thể xác nhận thu tiền.'];
+        $this->setFlash($message[0], $message[1]);
+        $this->redirect(url('/technicianWork/detail/' . (int) $id));
     }
 
     public function schedule()
@@ -233,6 +270,7 @@ class TechnicianWorkController extends Controller
             'period' => $period,
             'start' => $start->format('d/m/Y'),
             'end' => (clone $end)->modify('-1 second')->format('d/m/Y'),
+            'assignedJobCount' => $model->countActiveJobs($technicianId),
             'statusLabels' => $this->statusLabels(),
         ] + $pagination);
     }

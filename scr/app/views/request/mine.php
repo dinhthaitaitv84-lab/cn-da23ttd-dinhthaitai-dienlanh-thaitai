@@ -26,25 +26,30 @@
             </div>
             <button type="submit">Lọc</button>
         </form>
-        <div class="table-wrap request-table-wrap">
-            <table>
-                <thead>
-                    <tr><th>Mã yêu cầu</th><th>Dịch vụ</th><th>Ngày gửi</th><th>Trạng thái</th><th></th></tr>
-                </thead>
-                <tbody>
-                    <?php foreach ($requests as $request): ?>
-                        <tr>
-                            <td data-label="Mã yêu cầu"><strong class="request-code"><?= htmlspecialchars($request['code'], ENT_QUOTES, 'UTF-8') ?></strong></td>
-                            <td data-label="Dịch vụ"><?= htmlspecialchars($request['service_name'], ENT_QUOTES, 'UTF-8') ?></td>
-                            <td data-label="Ngày gửi"><?= htmlspecialchars(date('d/m/Y H:i', strtotime($request['created_at'])), ENT_QUOTES, 'UTF-8') ?></td>
-                            <td data-label="Trạng thái"><span class="badge badge-status badge-<?= htmlspecialchars($request['status'], ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($statuses[$request['status']] ?? $request['status'], ENT_QUOTES, 'UTF-8') ?></span></td>
-                            <td data-label="Chi tiết"><a class="request-detail-link" href="<?= htmlspecialchars(url('/request/detail/' . (int) $request['id']), ENT_QUOTES, 'UTF-8') ?>">Chi tiết</a></td>
-                        </tr>
-                    <?php endforeach; ?>
-                    <?php if (empty($requests)): ?><tr><td colspan="5" class="empty-state">Không tìm thấy yêu cầu nào.</td></tr><?php endif; ?>
-                </tbody>
-            </table>
-        </div>
+        <?php if (!empty($requests)): ?>
+            <ol class="request-history-list" aria-label="Danh sách yêu cầu theo thời gian">
+                <?php foreach ($requests as $request): ?>
+                    <li class="request-history-item">
+                        <article class="request-history-card">
+                            <div class="request-history-status">
+                                <span class="request-history-marker" aria-hidden="true"></span>
+                                <span class="badge badge-status badge-<?= htmlspecialchars($request['status'], ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($statuses[$request['status']] ?? $request['status'], ENT_QUOTES, 'UTF-8') ?></span>
+                            </div>
+                            <div class="request-history-copy">
+                                <h3><?= htmlspecialchars($request['code'], ENT_QUOTES, 'UTF-8') ?></h3>
+                                <p><?= htmlspecialchars($request['service_name'], ENT_QUOTES, 'UTF-8') ?></p>
+                            </div>
+                            <div class="request-history-meta">
+                                <time datetime="<?= htmlspecialchars(date('c', strtotime($request['created_at'])), ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars(date('d/m/Y H:i', strtotime($request['created_at'])), ENT_QUOTES, 'UTF-8') ?></time>
+                                <a class="request-detail-link" href="<?= htmlspecialchars(url('/request/detail/' . (int) $request['id']), ENT_QUOTES, 'UTF-8') ?>">Xem chi tiết</a>
+                            </div>
+                        </article>
+                    </li>
+                <?php endforeach; ?>
+            </ol>
+        <?php else: ?>
+            <p class="empty-state request-empty-state">Không tìm thấy yêu cầu nào.</p>
+        <?php endif; ?>
         <?php require __DIR__ . '/../partials/pagination.php'; ?>
     </section>
 </section>

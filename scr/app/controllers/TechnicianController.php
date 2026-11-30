@@ -1,48 +1,6 @@
 <?php
 class TechnicianController extends Controller
 {
-    private function forwardWork($action, $arguments = [])
-    {
-        require_once __DIR__ . '/TechnicianWorkController.php';
-        $controller = new TechnicianWorkController();
-        call_user_func_array([$controller, $action], $arguments);
-    }
-
-    public function dashboard()
-    {
-        $this->forwardWork('dashboard');
-    }
-
-    public function jobs()
-    {
-        $this->forwardWork('jobs');
-    }
-
-    public function detail($id = 0)
-    {
-        $this->forwardWork('detail', [$id]);
-    }
-
-    public function updateStatus($id = 0)
-    {
-        $this->forwardWork('updateStatus', [$id]);
-    }
-
-    public function saveReport($id = 0)
-    {
-        $this->forwardWork('saveReport', [$id]);
-    }
-
-    public function createQuote($id = 0)
-    {
-        $this->forwardWork('createQuote', [$id]);
-    }
-
-    public function schedule()
-    {
-        $this->forwardWork('schedule');
-    }
-
     private function authorize()
     {
         $this->requireRole('admin');

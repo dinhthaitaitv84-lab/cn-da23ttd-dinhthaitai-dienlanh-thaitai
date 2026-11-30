@@ -14,9 +14,9 @@ class PartModel
         }
     }
 
-    private function filters($search, $lowStock)
+    private function filters($search, $lowStock, $activeOnly = false)
     {
-        $conditions = ['1 = 1'];
+        $conditions = $activeOnly ? ['status = 1'] : ['1 = 1'];
         $parameters = [];
         if ($search !== '') {
             $conditions[] = '(name LIKE :name_search OR sku LIKE :sku_search)';
@@ -27,6 +27,34 @@ class PartModel
             $conditions[] = 'stock_qty <= 5';
         }
         return [$conditions, $parameters];
+    }
+
+    public function countInventory($search)
+    {
+        list($conditions, $parameters) = $this->filters($search, false, true);
+        $statement = $this->conn->prepare(
+            'SELECT COUNT(*) FROM parts WHERE ' . implode(' AND ', $conditions)
+        );
+        $statement->execute($parameters);
+        return (int) $statement->fetchColumn();
+    }
+
+    public function getInventory($search, $limit, $offset)
+    {
+        list($conditions, $parameters) = $this->filters($search, false, true);
+        $statement = $this->conn->prepare(
+            'SELECT id, name, sku, unit, price, stock_qty
+             FROM parts WHERE ' . implode(' AND ', $conditions) . '
+             ORDER BY (stock_qty <= 5) DESC, stock_qty ASC, name
+             LIMIT :limit OFFSET :offset'
+        );
+        foreach ($parameters as $key => $value) {
+            $statement->bindValue($key, $value);
+        }
+        $statement->bindValue(':limit', (int) $limit, PDO::PARAM_INT);
+        $statement->bindValue(':offset', (int) $offset, PDO::PARAM_INT);
+        $statement->execute();
+        return $statement->fetchAll(PDO::FETCH_ASSOC);
     }
 
     public function countAll($search, $lowStock)

@@ -8,7 +8,7 @@
             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($this->csrfToken(), ENT_QUOTES, 'UTF-8') ?>">
 
             <section class="request-form-section">
-                <h2>1. Dịch vụ và thiết bị</h2>
+                <h2>Thiết bị &amp; dịch vụ</h2>
                 <div class="request-field-grid">
                     <div class="form-group">
                         <label for="category_id">Nhóm dịch vụ</label>
@@ -70,7 +70,7 @@
             </section>
 
             <section class="request-form-section">
-                <h2>2. Tình trạng và lịch hẹn</h2>
+                <h2>Mô tả hư hỏng &amp; ảnh</h2>
                 <div class="form-group">
                     <label for="title">Tiêu đề</label>
                     <input id="title" name="title" maxlength="200" required value="<?= htmlspecialchars($title, ENT_QUOTES, 'UTF-8') ?>">
@@ -78,17 +78,6 @@
                 <div class="form-group">
                     <label for="description">Mô tả tình trạng</label>
                     <textarea id="description" name="description" rows="4"><?= htmlspecialchars($description, ENT_QUOTES, 'UTF-8') ?></textarea>
-                </div>
-                <div class="request-field-grid">
-                    <div class="form-group">
-                        <label for="address">Địa chỉ sửa chữa</label>
-                        <textarea id="address" name="address" rows="3" maxlength="500" required placeholder="Số nhà, đường, phường/xã, huyện/thành phố, tỉnh" data-service-area-keywords="<?= htmlspecialchars(implode('|', SERVICE_AREA_KEYWORDS), ENT_QUOTES, 'UTF-8') ?>" data-service-area-text="<?= htmlspecialchars(SERVICE_AREA_TEXT, ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($address, ENT_QUOTES, 'UTF-8') ?></textarea>
-                        <small>Địa chỉ cần thuộc <?= htmlspecialchars(str_replace(' và ', ' hoặc ', SERVICE_AREA_TEXT), ENT_QUOTES, 'UTF-8') ?> (ghi rõ tên tỉnh).</small>
-                    </div>
-                    <div class="form-group">
-                        <label for="preferred_time">Thời gian mong muốn</label>
-                        <input id="preferred_time" name="preferred_time" type="datetime-local" required value="<?= htmlspecialchars($preferredTime, ENT_QUOTES, 'UTF-8') ?>">
-                    </div>
                 </div>
                 <div class="form-group request-image-upload">
                     <span class="form-label">Ảnh tình trạng</span>
@@ -99,6 +88,21 @@
                             <p class="request-no-images">Chưa có ảnh nào được chọn</p>
                         </div>
                         <small>Tối đa 5 ảnh · JPG/PNG/WEBP · Tối đa 2MB mỗi ảnh</small>
+                    </div>
+                </div>
+            </section>
+
+            <section class="request-form-section">
+                <h2>Địa chỉ &amp; thời gian mong muốn</h2>
+                <div class="request-field-grid">
+                    <div class="form-group">
+                        <label for="address">Địa chỉ sửa chữa</label>
+                        <textarea id="address" name="address" rows="3" maxlength="500" required placeholder="Số nhà, đường, phường/xã, huyện/thành phố, tỉnh" data-service-area-keywords="<?= htmlspecialchars(implode('|', SERVICE_AREA_KEYWORDS), ENT_QUOTES, 'UTF-8') ?>" data-service-area-text="<?= htmlspecialchars(SERVICE_AREA_TEXT, ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($address, ENT_QUOTES, 'UTF-8') ?></textarea>
+                        <small>Địa chỉ cần thuộc <?= htmlspecialchars(str_replace(' và ', ' hoặc ', SERVICE_AREA_TEXT), ENT_QUOTES, 'UTF-8') ?> (ghi rõ tên tỉnh).</small>
+                    </div>
+                    <div class="form-group">
+                        <label for="preferred_time">Thời gian mong muốn</label>
+                        <input id="preferred_time" name="preferred_time" type="datetime-local" required value="<?= htmlspecialchars($preferredTime, ENT_QUOTES, 'UTF-8') ?>">
                     </div>
                 </div>
             </section>

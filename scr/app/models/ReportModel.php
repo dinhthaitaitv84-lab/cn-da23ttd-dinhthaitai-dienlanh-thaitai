@@ -24,9 +24,10 @@ class ReportModel
 
     private function revenueRange($start, $end, $alias = 'requests')
     {
+        $completedAt = $this->completionTimestamp($alias);
         return [
-            $alias . ".status = 'completed' AND " . $alias . ".updated_at >= :revenue_start
-             AND " . $alias . '.updated_at < :revenue_end',
+            $alias . ".status = 'completed' AND {$completedAt} >= :revenue_start
+             AND {$completedAt} < :revenue_end",
             [':revenue_start' => $start . ' 00:00:00', ':revenue_end' => $this->exclusiveEnd($end)],
         ];
     }
@@ -34,6 +35,62 @@ class ReportModel
     private function exclusiveEnd($end)
     {
         return (new DateTimeImmutable($end))->modify('+1 day')->format('Y-m-d 00:00:00');
+    }
+
+    private function completionTimestamp($alias = 'requests')
+    {
+        if (!in_array($alias, ['requests', 'reviewed_requests', 'r'], true)) {
+            throw new InvalidArgumentException('Bí danh yêu cầu không hợp lệ.');
+        }
+
+        return "COALESCE((SELECT MIN(completion_logs.created_at)
+                         FROM request_logs completion_logs
+                         WHERE completion_logs.request_id = {$alias}.id
+                           AND completion_logs.status = 'completed'),
+                        {$alias}.updated_at)";
+    }
+
+    private function paymentRows($start, $end, $groupColumn = null)
+    {
+        $allowedColumns = ['service_id', 'technician_id'];
+        if ($groupColumn !== null && !in_array($groupColumn, $allowedColumns, true)) {
+            throw new InvalidArgumentException('Cột nhóm thanh toán không hợp lệ.');
+        }
+        $groupSelect = $groupColumn === null ? '' : 'requests.' . $groupColumn . ' AS group_id, ';
+        $groupBy = $groupColumn === null ? '' : ' GROUP BY requests.' . $groupColumn;
+        $completedAt = $this->completionTimestamp();
+        $statement = $this->conn->prepare(
+            'SELECT ' . $groupSelect . "
+                    COALESCE(SUM(CASE WHEN requests.status = 'completed'
+                        AND requests.payment_status = 'paid'
+                        AND {$completedAt} >= :paid_start AND {$completedAt} < :paid_end
+                        THEN COALESCE(requests.paid_amount, accepted_quotes.total_amount, report_totals.total_amount, 0)
+                        ELSE 0 END), 0) AS collected,
+                    COALESCE(SUM(CASE WHEN requests.status = 'completed'
+                        AND requests.payment_status = 'unpaid'
+                        AND {$completedAt} >= :unpaid_start AND {$completedAt} < :unpaid_end
+                        THEN COALESCE(accepted_quotes.total_amount, report_totals.total_amount, 0)
+                        ELSE 0 END), 0) AS unpaid
+             FROM requests
+             LEFT JOIN (
+                SELECT request_id, SUM(total_amount) AS total_amount
+                FROM quotes WHERE status = 'accepted' GROUP BY request_id
+             ) accepted_quotes ON accepted_quotes.request_id = requests.id
+             LEFT JOIN (
+                SELECT repair_reports.request_id,
+                       repair_reports.labor_cost + COALESCE(SUM(report_parts.qty * report_parts.unit_price), 0) AS total_amount
+                FROM repair_reports
+                LEFT JOIN report_parts ON report_parts.report_id = repair_reports.id
+                GROUP BY repair_reports.request_id, repair_reports.id, repair_reports.labor_cost
+             ) report_totals ON report_totals.request_id = requests.id" . $groupBy
+        );
+        $statement->execute([
+            ':paid_start' => $start . ' 00:00:00',
+            ':paid_end' => $this->exclusiveEnd($end),
+            ':unpaid_start' => $start . ' 00:00:00',
+            ':unpaid_end' => $this->exclusiveEnd($end),
+        ]);
+        return $statement->fetchAll(PDO::FETCH_ASSOC);
     }
 
     public function overview($start, $end)
@@ -50,16 +107,20 @@ class ReportModel
         );
         $revenue->execute($revenueParams);
         $summary = $revenue->fetch(PDO::FETCH_ASSOC);
+        $payments = $this->paymentRows($start, $end);
+        $summary['collected'] = (float) $payments[0]['collected'];
+        $summary['unpaid'] = (float) $payments[0]['unpaid'];
 
         $average = (int) $summary['completed'] > 0
             ? (float) $summary['revenue'] / (int) $summary['completed']
             : 0;
+        $completedAt = $this->completionTimestamp();
         $review = $this->conn->prepare(
             'SELECT COALESCE(AVG(reviews.rating), 0)
              FROM reviews
              INNER JOIN requests ON requests.id = reviews.request_id
              WHERE requests.status = :status
-               AND requests.updated_at >= :review_start AND requests.updated_at < :review_end'
+               AND ' . $completedAt . ' >= :review_start AND ' . $completedAt . ' < :review_end'
         );
         $review->execute([
             ':status' => 'completed',
@@ -77,9 +138,10 @@ class ReportModel
         $startDate = new DateTimeImmutable($start);
         $endDate = new DateTimeImmutable($end);
         $monthly = $startDate->diff($endDate)->days > 62;
+        $completedAt = $this->completionTimestamp();
         if ($monthly) {
             $statement = $this->conn->prepare(
-                "SELECT DATE_FORMAT(requests.updated_at, '%Y-%m-01') AS period,
+                "SELECT DATE_FORMAT({$completedAt}, '%Y-%m-01') AS period,
                         COALESCE(SUM(accepted_quotes.total_amount), 0) AS revenue
                  FROM requests
                  INNER JOIN (
@@ -87,13 +149,13 @@ class ReportModel
                     FROM quotes WHERE status = 'accepted' GROUP BY request_id
                  ) accepted_quotes ON accepted_quotes.request_id = requests.id
                  WHERE requests.status = 'completed'
-                   AND requests.updated_at >= :start_at AND requests.updated_at < :end_at
-                 GROUP BY DATE_FORMAT(requests.updated_at, '%Y-%m-01')
+                   AND {$completedAt} >= :start_at AND {$completedAt} < :end_at
+                 GROUP BY DATE_FORMAT({$completedAt}, '%Y-%m-01')
                  ORDER BY period"
             );
         } else {
             $statement = $this->conn->prepare(
-                "SELECT DATE(requests.updated_at) AS period,
+                "SELECT DATE({$completedAt}) AS period,
                         COALESCE(SUM(accepted_quotes.total_amount), 0) AS revenue
                  FROM requests
                  INNER JOIN (
@@ -101,8 +163,8 @@ class ReportModel
                     FROM quotes WHERE status = 'accepted' GROUP BY request_id
                  ) accepted_quotes ON accepted_quotes.request_id = requests.id
                  WHERE requests.status = 'completed'
-                   AND requests.updated_at >= :start_at AND requests.updated_at < :end_at
-                 GROUP BY DATE(requests.updated_at)
+                   AND {$completedAt} >= :start_at AND {$completedAt} < :end_at
+                 GROUP BY DATE({$completedAt})
                  ORDER BY period"
             );
         }
@@ -148,13 +210,14 @@ class ReportModel
     public function serviceRows($start, $end, $limit = null, $offset = 0)
     {
         list($requestCondition, $requestParams) = $this->requestRange($start, $end);
+        $completedAt = $this->completionTimestamp();
         $statement = $this->conn->prepare(
             "SELECT service_categories.id AS category_id, service_categories.name AS category_name,
                     services.id AS service_id, services.name AS service_name,
                     COUNT(requests.id) AS request_count,
                     SUM(CASE WHEN requests.status = 'completed' THEN 1 ELSE 0 END) AS completed_count,
                     COALESCE(SUM(CASE WHEN requests.status = 'completed'
-                        AND requests.updated_at >= :revenue_start AND requests.updated_at < :revenue_end
+                        AND {$completedAt} >= :revenue_start AND {$completedAt} < :revenue_end
                         THEN (SELECT COALESCE(SUM(service_quotes.total_amount), 0)
                               FROM quotes service_quotes
                               WHERE service_quotes.request_id = requests.id
@@ -182,10 +245,17 @@ class ReportModel
             $statement->execute($parameters);
         }
         $rows = $statement->fetchAll(PDO::FETCH_ASSOC);
+        $paymentsByService = [];
+        foreach ($this->paymentRows($start, $end, 'service_id') as $paymentRow) {
+            $paymentsByService[(int) $paymentRow['group_id']] = $paymentRow;
+        }
         foreach ($rows as &$row) {
             $row['request_count'] = (int) $row['request_count'];
             $row['completed_count'] = (int) $row['completed_count'];
             $row['revenue'] = (float) $row['revenue'];
+            $paymentRow = $paymentsByService[(int) $row['service_id']] ?? ['collected' => 0, 'unpaid' => 0];
+            $row['collected'] = (float) $paymentRow['collected'];
+            $row['unpaid'] = (float) $paymentRow['unpaid'];
             $row['completion_rate'] = $row['request_count'] > 0
                 ? 100 * $row['completed_count'] / $row['request_count']
                 : 0;
@@ -221,26 +291,28 @@ class ReportModel
     public function technicianRows($start, $end, $limit = null, $offset = 0)
     {
         list($requestCondition) = $this->requestRange($start, $end);
+        $completedAt = $this->completionTimestamp();
+        $reviewedCompletedAt = $this->completionTimestamp('reviewed_requests');
         $statement = $this->conn->prepare(
             "SELECT technicians.id AS technician_id, users.full_name AS technician_name,
                     COUNT(requests.id) AS assigned_count,
                     SUM(CASE WHEN requests.status = 'completed' THEN 1 ELSE 0 END) AS completed_count,
                     COALESCE(SUM(CASE WHEN requests.status = 'completed'
-                        AND requests.updated_at >= :revenue_start AND requests.updated_at < :revenue_end
+                        AND {$completedAt} >= :revenue_start AND {$completedAt} < :revenue_end
                         THEN (SELECT COALESCE(SUM(technician_quotes.total_amount), 0)
                               FROM quotes technician_quotes
                               WHERE technician_quotes.request_id = requests.id
                                 AND technician_quotes.status = 'accepted')
                         ELSE 0 END), 0) AS revenue,
                     COALESCE(AVG(CASE WHEN requests.status = 'completed'
-                        THEN TIMESTAMPDIFF(MINUTE, requests.created_at, requests.updated_at) / 60 END), 0) AS average_hours,
+                        THEN TIMESTAMPDIFF(MINUTE, requests.created_at, {$completedAt}) / 60 END), 0) AS average_hours,
                     (SELECT AVG(reviews.rating)
                      FROM reviews
                      INNER JOIN requests reviewed_requests ON reviewed_requests.id = reviews.request_id
                      WHERE reviewed_requests.technician_id = technicians.id
                        AND reviewed_requests.status = 'completed'
-                       AND reviewed_requests.updated_at >= :review_start
-                       AND reviewed_requests.updated_at < :review_end) AS average_rating
+                       AND {$reviewedCompletedAt} >= :review_start
+                       AND {$reviewedCompletedAt} < :review_end) AS average_rating
              FROM technicians
              INNER JOIN users ON users.id = technicians.user_id
              LEFT JOIN requests ON requests.technician_id = technicians.id AND " . $requestCondition . "
@@ -266,7 +338,20 @@ class ReportModel
         } else {
             $statement->execute($parameters);
         }
-        return $statement->fetchAll(PDO::FETCH_ASSOC);
+        $rows = $statement->fetchAll(PDO::FETCH_ASSOC);
+        $paymentsByTechnician = [];
+        foreach ($this->paymentRows($start, $end, 'technician_id') as $paymentRow) {
+            if ($paymentRow['group_id'] !== null) {
+                $paymentsByTechnician[(int) $paymentRow['group_id']] = $paymentRow;
+            }
+        }
+        foreach ($rows as &$row) {
+            $paymentRow = $paymentsByTechnician[(int) $row['technician_id']] ?? ['collected' => 0, 'unpaid' => 0];
+            $row['collected'] = (float) $paymentRow['collected'];
+            $row['unpaid'] = (float) $paymentRow['unpaid'];
+        }
+        unset($row);
+        return $rows;
     }
 
     public function statusRows($start, $end)
@@ -300,6 +385,7 @@ class ReportModel
 
     public function partRows($start, $end, $limit = null, $offset = 0)
     {
+        $completedAt = $this->completionTimestamp('r');
         $statement = $this->conn->prepare(
             "SELECT p.id, p.name, p.sku, p.unit,
                     SUM(rp.qty) AS used_qty,
@@ -309,7 +395,7 @@ class ReportModel
              INNER JOIN requests r ON rr.request_id = r.id
              INNER JOIN parts p ON rp.part_id = p.id
              WHERE r.status = 'completed'
-               AND r.updated_at >= :request_start AND r.updated_at < :request_end
+               AND {$completedAt} >= :request_start AND {$completedAt} < :request_end
              GROUP BY p.id, p.name, p.sku, p.unit
              ORDER BY used_qty DESC
              LIMIT 5"
@@ -343,6 +429,7 @@ class ReportModel
 
     public function topTechnicians($start, $end)
     {
+        $completedAt = $this->completionTimestamp();
         $statement = $this->conn->prepare(
             "SELECT technicians.id, users.full_name,
                     COUNT(requests.id) AS completed_count,
@@ -351,7 +438,7 @@ class ReportModel
              INNER JOIN users ON users.id = technicians.user_id
              LEFT JOIN requests ON requests.technician_id = technicians.id
                 AND requests.status = 'completed'
-                AND requests.updated_at >= :start_at AND requests.updated_at < :end_at
+                AND {$completedAt} >= :start_at AND {$completedAt} < :end_at
              LEFT JOIN (
                 SELECT request_id, SUM(total_amount) AS total_amount
                 FROM quotes WHERE status = 'accepted' GROUP BY request_id

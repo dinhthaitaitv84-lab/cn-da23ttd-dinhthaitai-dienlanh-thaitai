@@ -56,6 +56,25 @@ class CustomerController extends Controller
         $this->redirect(url('/customer/detail/' . (int) $id));
     }
 
+    public function delete($id = 0)
+    {
+        $this->authorize();
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !$this->verifyCsrf()) {
+            $this->setFlash('error', 'Yêu cầu không hợp lệ hoặc phiên làm việc đã hết hạn.');
+            $this->redirect(url('/customer/detail/' . (int) $id));
+        }
+
+        $result = $this->model('CustomerModel')->delete((int) $id);
+        if ($result === 'deleted') {
+            $this->setFlash('success', 'Đã xóa tài khoản khách hàng và dữ liệu liên quan.');
+        } elseif ($result === 'deleted_files_failed') {
+            $this->setFlash('error', 'Tài khoản đã xóa nhưng một số ảnh liên quan chưa thể xóa. Vui lòng kiểm tra nhật ký.');
+        } else {
+            $this->setFlash('error', 'Không tìm thấy khách hàng.');
+        }
+        $this->redirect(url('/customer/index'));
+    }
+
     public function detail($id = 0)
     {
         $this->authorize();

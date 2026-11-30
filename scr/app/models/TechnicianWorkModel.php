@@ -33,17 +33,24 @@ class TechnicianWorkModel
     {
         $statement = $this->conn->prepare(
             "SELECT
-                SUM(CASE WHEN requests.status = 'received' THEN 1 ELSE 0 END) AS new_jobs,
-                SUM(CASE WHEN requests.status IN ('checking', 'waiting_parts', 'repairing', 'quoted') THEN 1 ELSE 0 END) AS in_progress,
+                SUM(CASE WHEN requests.status IN ('received', 'checking', 'waiting_parts', 'repairing', 'quoted')
+                    AND requests.preferred_time >= CURRENT_DATE
+                    AND requests.preferred_time < DATE_ADD(CURRENT_DATE, INTERVAL 1 DAY)
+                    THEN 1 ELSE 0 END) AS today_jobs,
+                SUM(CASE WHEN requests.status IN ('checking', 'repairing', 'quoted') THEN 1 ELSE 0 END) AS in_progress,
+                SUM(CASE WHEN requests.status = 'waiting_parts' THEN 1 ELSE 0 END) AS waiting_parts,
                 (SELECT COUNT(DISTINCT completed_requests.id)
                  FROM requests AS completed_requests
                  INNER JOIN request_logs ON request_logs.request_id = completed_requests.id
                  WHERE completed_requests.technician_id = :completed_technician_id
                    AND completed_requests.status = 'completed'
                    AND request_logs.status = 'completed'
-                   AND request_logs.created_at >= DATE_FORMAT(CURRENT_DATE, '%Y-%m-01')
-                   AND request_logs.created_at < DATE_ADD(DATE_FORMAT(CURRENT_DATE, '%Y-%m-01'), INTERVAL 1 MONTH)
-                ) AS completed_month
+                   AND request_logs.created_at >= DATE_SUB(CURRENT_DATE, INTERVAL WEEKDAY(CURRENT_DATE) DAY)
+                   AND request_logs.created_at < DATE_ADD(
+                       DATE_SUB(CURRENT_DATE, INTERVAL WEEKDAY(CURRENT_DATE) DAY),
+                       INTERVAL 7 DAY
+                   )
+                ) AS completed_week
              FROM requests WHERE requests.technician_id = :technician_id"
         );
         $statement->execute([
@@ -52,9 +59,10 @@ class TechnicianWorkModel
         ]);
         $stats = $statement->fetch(PDO::FETCH_ASSOC);
         return [
-            'new_jobs' => (int) ($stats['new_jobs'] ?? 0),
+            'today_jobs' => (int) ($stats['today_jobs'] ?? 0),
             'in_progress' => (int) ($stats['in_progress'] ?? 0),
-            'completed_month' => (int) ($stats['completed_month'] ?? 0),
+            'waiting_parts' => (int) ($stats['waiting_parts'] ?? 0),
+            'completed_week' => (int) ($stats['completed_week'] ?? 0),
         ];
     }
 
@@ -65,9 +73,33 @@ class TechnicianWorkModel
                     requests.preferred_time, requests.created_at, services.name AS service_name
              FROM requests INNER JOIN services ON services.id = requests.service_id
              WHERE requests.technician_id = :technician_id
-             ORDER BY requests.updated_at DESC, requests.id DESC LIMIT 5'
+               AND requests.status IN (\'received\', \'checking\', \'waiting_parts\', \'repairing\', \'quoted\')
+             ORDER BY FIELD(requests.priority, \'urgent\', \'high\', \'normal\', \'low\'),
+                      requests.preferred_time ASC, requests.updated_at DESC
+             LIMIT 5'
         );
         $statement->execute([':technician_id' => (int) $technicianId]);
+        return $statement->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    public function getUpcomingSchedule($technicianId, $limit = 4)
+    {
+        $statement = $this->conn->prepare(
+            "SELECT schedules.start_time, schedules.end_time, schedules.note,
+                    requests.id AS request_id, requests.code, requests.title, requests.status,
+                    users.full_name AS customer_name
+             FROM schedules
+             LEFT JOIN requests ON requests.id = schedules.request_id
+             LEFT JOIN users ON users.id = requests.customer_id
+             WHERE schedules.technician_id = :technician_id
+               AND schedules.end_time >= NOW()
+               AND (requests.id IS NULL OR requests.status NOT IN ('completed', 'cancelled'))
+             ORDER BY schedules.start_time
+             LIMIT :limit"
+        );
+        $statement->bindValue(':technician_id', (int) $technicianId, PDO::PARAM_INT);
+        $statement->bindValue(':limit', (int) $limit, PDO::PARAM_INT);
+        $statement->execute();
         return $statement->fetchAll(PDO::FETCH_ASSOC);
     }
 
@@ -87,6 +119,17 @@ class TechnicianWorkModel
         }
         $statement = $this->conn->prepare($sql);
         $statement->execute($parameters);
+        return (int) $statement->fetchColumn();
+    }
+
+    public function countActiveJobs($technicianId)
+    {
+        $statement = $this->conn->prepare(
+            "SELECT COUNT(*) FROM requests
+             WHERE technician_id = :technician_id
+               AND status IN ('received', 'checking', 'waiting_parts', 'repairing', 'quoted')"
+        );
+        $statement->execute([':technician_id' => (int) $technicianId]);
         return (int) $statement->fetchColumn();
     }
 
@@ -121,6 +164,7 @@ class TechnicianWorkModel
         $statement = $this->conn->prepare(
             'SELECT requests.id, requests.code, requests.title, requests.description, requests.address,
                     requests.preferred_time, requests.priority, requests.status, requests.created_at,
+                   requests.payment_status, requests.payment_method, requests.paid_amount, requests.paid_at,
                     requests.customer_id, services.name AS service_name,
                     users.full_name AS customer_name, users.phone AS customer_phone,
                     devices.name AS device_name, devices.brand AS device_brand, devices.model AS device_model
@@ -200,8 +244,106 @@ class TechnicianWorkModel
         );
         $quote->execute([':request_id' => (int) $requestId]);
         $job['quote'] = $quote->fetch(PDO::FETCH_ASSOC);
+        $job['collection_amount'] = $this->collectionAmount((int) $requestId);
 
         return $job;
+    }
+
+    public function collectPayment($requestId, $technicianId, $userId, $paymentMethod)
+    {
+        if (!in_array($paymentMethod, ['cash', 'transfer'], true)) {
+            return 'invalid';
+        }
+
+        $this->conn->beginTransaction();
+        try {
+            $request = $this->conn->prepare(
+                'SELECT status, technician_id, payment_status
+                 FROM requests WHERE id = :id FOR UPDATE'
+            );
+            $request->execute([':id' => (int) $requestId]);
+            $requestData = $request->fetch(PDO::FETCH_ASSOC);
+            if (!$requestData || (int) $requestData['technician_id'] !== (int) $technicianId) {
+                $this->conn->rollBack();
+                return 'missing';
+            }
+            if ($requestData['status'] !== 'completed') {
+                $this->conn->rollBack();
+                return 'not_completed';
+            }
+            if ($requestData['payment_status'] === 'paid') {
+                $this->conn->rollBack();
+                return 'already_paid';
+            }
+
+            $amount = $this->collectionAmount((int) $requestId);
+            if ($amount === null || !is_numeric($amount) || (float) $amount > 9999999999.99) {
+                $this->conn->rollBack();
+                return 'amount';
+            }
+
+            $update = $this->conn->prepare(
+                "UPDATE requests
+                 SET payment_status = 'paid', payment_method = :payment_method,
+                     paid_amount = :paid_amount, paid_at = NOW(), updated_at = updated_at
+                 WHERE id = :id AND payment_status = 'unpaid'"
+            );
+            $update->execute([
+                ':payment_method' => $paymentMethod,
+                ':paid_amount' => $amount,
+                ':id' => (int) $requestId,
+            ]);
+            if ($update->rowCount() !== 1) {
+                $this->conn->rollBack();
+                return 'already_paid';
+            }
+
+            $methodLabel = $paymentMethod === 'cash' ? 'tiền mặt' : 'chuyển khoản';
+            $log = $this->conn->prepare(
+                'INSERT INTO request_logs (request_id, status, note, changed_by)
+                 VALUES (:request_id, :status, :note, :changed_by)'
+            );
+            $log->execute([
+                ':request_id' => (int) $requestId,
+                ':status' => 'completed',
+                ':note' => 'Đã thu tiền ' . number_format((float) $amount, 2, ',', '.') . "\u{00A0}₫ bằng " . $methodLabel . '.',
+                ':changed_by' => (int) $userId,
+            ]);
+            $this->conn->commit();
+            return 'paid';
+        } catch (Throwable $exception) {
+            if ($this->conn->inTransaction()) {
+                $this->conn->rollBack();
+            }
+            throw $exception;
+        }
+    }
+
+    private function collectionAmount($requestId)
+    {
+        $quote = $this->conn->prepare(
+            "SELECT total_amount FROM quotes
+             WHERE request_id = :request_id AND status = 'accepted'
+             ORDER BY id DESC LIMIT 1"
+        );
+        $quote->execute([':request_id' => (int) $requestId]);
+        $amount = $quote->fetchColumn();
+        if ($amount !== false) {
+            return (string) $amount;
+        }
+
+        $report = $this->conn->prepare(
+            'SELECT repair_reports.labor_cost
+                    + COALESCE(SUM(report_parts.qty * report_parts.unit_price), 0) AS total_amount
+             FROM repair_reports
+             LEFT JOIN report_parts ON report_parts.report_id = repair_reports.id
+             WHERE repair_reports.request_id = :request_id
+             GROUP BY repair_reports.id, repair_reports.labor_cost
+             LIMIT 1'
+        );
+        $report->execute([':request_id' => (int) $requestId]);
+        $amount = $report->fetchColumn();
+        return $amount === false ? null : (string) $amount;
     }
 
     public function updateStatus($requestId, $technicianId, $status, $note, $userId)
@@ -485,7 +627,7 @@ class TechnicianWorkModel
             $log->execute([
                 ':request_id' => (int) $requestId,
                 ':status' => 'quoted',
-                ':note' => 'Đã tạo báo giá: ' . number_format($total, 0, ',', '.') . ' ₫',
+                ':note' => 'Đã tạo báo giá: ' . number_format($total, 0, ',', '.') . "\u{00A0}₫",
                 ':changed_by' => (int) $userId,
             ]);
             $busyCheck = $this->conn->prepare(

@@ -50,18 +50,19 @@
             <div class="service-grid">
                 <?php foreach ($categoryServices as $service): ?>
                     <article class="card service-card">
+                        <span class="service-card-icon"><?= icon('tool') ?></span>
                         <h3><?= htmlspecialchars($service['name'], ENT_QUOTES, 'UTF-8') ?></h3>
                         <p class="service-description"><?= htmlspecialchars($service['description'] ?? '', ENT_QUOTES, 'UTF-8') ?></p>
                         <div class="service-meta">
                             <div class="service-meta-item">
                                 <span>Giá tham khảo</span>
-                                <strong>Từ <?= number_format((float) $service['base_price'], 0, ',', '.') ?> đ</strong>
+                                <strong>Từ <?= number_format((float) $service['base_price'], 0, ',', '.') ?>&nbsp;đ</strong>
                             </div>
                             <div class="service-meta-item">
                                 <span>Thời gian dự kiến</span>
                                 <strong><?= (int) $service['est_minutes'] ?> phút</strong>
                             </div>
-                            <a class="button button-outline" href="<?= htmlspecialchars(url('/request/create?service_id=' . (int) $service['id']), ENT_QUOTES, 'UTF-8') ?>">Tạo yêu cầu</a>
+                            <a class="button button-outline" href="<?= htmlspecialchars(url('/request/create?service_id=' . (int) $service['id']), ENT_QUOTES, 'UTF-8') ?>">Đặt dịch vụ</a>
                         </div>
                     </article>
                 <?php endforeach; ?>

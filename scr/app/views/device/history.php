@@ -54,13 +54,13 @@
                 <h4>Linh kiện thay thế</h4>
                 <ul>
                     <?php foreach ($repairParts as $repairPart): ?>
-                        <li><?= htmlspecialchars($repairPart['name'], ENT_QUOTES, 'UTF-8') ?> — <?= htmlspecialchars(rtrim(rtrim(number_format((float) $repairPart['qty'], 2, '.', ''), '0'), '.'), ENT_QUOTES, 'UTF-8') ?> <?= htmlspecialchars($repairPart['unit'], ENT_QUOTES, 'UTF-8') ?> x <?= number_format((float) $repairPart['unit_price'], 0, ',', '.') ?> ₫</li>
+                        <li><?= htmlspecialchars($repairPart['name'], ENT_QUOTES, 'UTF-8') ?> — <?= htmlspecialchars(rtrim(rtrim(number_format((float) $repairPart['qty'], 2, '.', ''), '0'), '.'), ENT_QUOTES, 'UTF-8') ?> <?= htmlspecialchars($repairPart['unit'], ENT_QUOTES, 'UTF-8') ?> x <?= number_format((float) $repairPart['unit_price'], 0, ',', '.') ?>&nbsp;₫</li>
                     <?php endforeach; ?>
                 </ul>
             <?php else: ?>
                 <p><strong>Linh kiện thay thế:</strong> Không có</p>
             <?php endif; ?>
-            <p><strong>Chi phí:</strong> <?= number_format($totalCost, 0, ',', '.') ?> ₫</p>
+            <p><strong>Chi phí:</strong> <?= number_format($totalCost, 0, ',', '.') ?>&nbsp;₫</p>
             <p><strong>Bảo hành:</strong>
                 <?php if ($warrantyEnd): ?>
                     <?= $warrantyEnd >= time() ? 'Còn hạn đến ' : 'Hết hạn ' ?><?= htmlspecialchars(date('d/m/Y', $warrantyEnd), ENT_QUOTES, 'UTF-8') ?>

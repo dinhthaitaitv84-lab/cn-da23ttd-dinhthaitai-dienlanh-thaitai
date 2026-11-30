@@ -96,6 +96,153 @@ class CustomerModel
         return $check->fetchColumn() !== false;
     }
 
+    public function delete($customerId)
+    {
+        $this->conn->beginTransaction();
+        try {
+            $customerStatement = $this->conn->prepare(
+                "SELECT id, email FROM users WHERE id = :id AND role = 'customer' LIMIT 1 FOR UPDATE"
+            );
+            $customerStatement->execute([':id' => (int) $customerId]);
+            $customer = $customerStatement->fetch(PDO::FETCH_ASSOC);
+            if (!$customer) {
+                $this->conn->rollBack();
+                return 'missing';
+            }
+
+            $imageStatement = $this->conn->prepare(
+                'SELECT request_images.file_path
+                 FROM request_images
+                 INNER JOIN requests ON requests.id = request_images.request_id
+                 WHERE requests.customer_id = :customer_id'
+            );
+            $imageStatement->execute([':customer_id' => (int) $customerId]);
+            $imagePaths = $imageStatement->fetchAll(PDO::FETCH_COLUMN);
+
+            $deleteMessages = $this->conn->prepare(
+                'DELETE FROM support_messages WHERE sender_id = :customer_id'
+            );
+            $deleteMessages->execute([':customer_id' => (int) $customerId]);
+
+            $deleteConversations = $this->conn->prepare(
+                'DELETE FROM support_conversations WHERE customer_id = :customer_id'
+            );
+            $deleteConversations->execute([':customer_id' => (int) $customerId]);
+
+            $deleteReviews = $this->conn->prepare(
+                'DELETE FROM reviews WHERE customer_id = :customer_id'
+            );
+            $deleteReviews->execute([':customer_id' => (int) $customerId]);
+
+            $deleteRequestLogs = $this->conn->prepare(
+                'DELETE FROM request_logs WHERE changed_by = :customer_id'
+            );
+            $deleteRequestLogs->execute([':customer_id' => (int) $customerId]);
+
+            $deleteRequests = $this->conn->prepare(
+                'DELETE FROM requests WHERE customer_id = :customer_id'
+            );
+            $deleteRequests->execute([':customer_id' => (int) $customerId]);
+
+            $imagesToDelete = [];
+            $imageReferenceCheck = $this->conn->prepare(
+                'SELECT COUNT(*) FROM request_images WHERE file_path = :file_path'
+            );
+            foreach ($imagePaths as $imagePath) {
+                $imageReferenceCheck->execute([':file_path' => $imagePath]);
+                if ((int) $imageReferenceCheck->fetchColumn() === 0) {
+                    $imagesToDelete[] = $imagePath;
+                }
+            }
+
+            $deleteDevices = $this->conn->prepare(
+                'DELETE FROM devices WHERE customer_id = :customer_id'
+            );
+            $deleteDevices->execute([':customer_id' => (int) $customerId]);
+
+            $deletePendingRegistration = $this->conn->prepare(
+                'DELETE FROM pending_registrations WHERE email = :email'
+            );
+            $deletePendingRegistration->execute([':email' => $customer['email']]);
+
+            $activityTableCheck = $this->conn->prepare(
+                'SELECT COUNT(*) FROM information_schema.tables
+                 WHERE table_schema = DATABASE() AND table_name = :table_name'
+            );
+            $activityTableCheck->execute([':table_name' => 'activity_logs']);
+            if ((int) $activityTableCheck->fetchColumn() > 0) {
+                $deleteActivityLogs = $this->conn->prepare(
+                    'DELETE FROM activity_logs WHERE actor_user_id = :customer_id'
+                );
+                $deleteActivityLogs->execute([':customer_id' => (int) $customerId]);
+            }
+
+            $deleteCustomer = $this->conn->prepare(
+                "DELETE FROM users WHERE id = :id AND role = 'customer'"
+            );
+            $deleteCustomer->execute([':id' => (int) $customerId]);
+            if ($deleteCustomer->rowCount() !== 1) {
+                $this->conn->rollBack();
+                return 'missing';
+            }
+
+            $this->conn->commit();
+            return $this->deleteRequestImages($imagesToDelete) ? 'deleted_files_failed' : 'deleted';
+        } catch (Throwable $exception) {
+            if ($this->conn->inTransaction()) {
+                $this->conn->rollBack();
+            }
+            throw $exception;
+        }
+    }
+
+    private function deleteRequestImages($imagePaths)
+    {
+        if (empty($imagePaths)) {
+            return false;
+        }
+
+        $uploadDirectory = realpath(dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'public' . DIRECTORY_SEPARATOR . 'uploads');
+        if ($uploadDirectory === false) {
+            app_log('Customer account deletion could not resolve the uploads directory.');
+            return true;
+        }
+
+        $failed = false;
+        foreach ($imagePaths as $imagePath) {
+            $relativePath = str_replace('\\', '/', (string) $imagePath);
+            $prefix = 'public/uploads/';
+            if (strpos($relativePath, $prefix) !== 0) {
+                $failed = true;
+                app_log('Customer account deletion skipped an image outside public/uploads.');
+                continue;
+            }
+
+            $filename = substr($relativePath, strlen($prefix));
+            if ($filename === '' || strpos($filename, '/') !== false) {
+                $failed = true;
+                app_log('Customer account deletion skipped an invalid upload path.');
+                continue;
+            }
+
+            $filePath = realpath($uploadDirectory . DIRECTORY_SEPARATOR . $filename);
+            if ($filePath === false) {
+                continue;
+            }
+            if (strpos($filePath, $uploadDirectory . DIRECTORY_SEPARATOR) !== 0) {
+                $failed = true;
+                app_log('Customer account deletion skipped an unsafe upload path.');
+                continue;
+            }
+            if (is_file($filePath) && !unlink($filePath)) {
+                $failed = true;
+                app_log('Customer account deletion could not remove a request image.');
+            }
+        }
+
+        return $failed;
+    }
+
     public function countRequests($customerId)
     {
         $statement = $this->conn->prepare(

@@ -74,12 +74,20 @@ class ProfileController extends Controller
             $this->redirect(url('/profile/index'));
         }
 
-        if (!$this->model('UserModel')->changePassword(
+        $changeResult = $this->model('UserModel')->changePassword(
             (int) $_SESSION['user']['id'],
             $currentPassword,
             $password
-        )) {
-            $this->setFlash('error', 'Mật khẩu hiện tại không chính xác.');
+        );
+        if ($changeResult === 'same_password') {
+            $this->setFlash('error', 'Mật khẩu mới phải khác mật khẩu hiện tại.');
+            $this->redirect(url('/profile/index'));
+        }
+        if ($changeResult !== 'success') {
+            $message = $changeResult === 'invalid_current'
+                ? 'Mật khẩu hiện tại không chính xác.'
+                : 'Không thể cập nhật mật khẩu. Vui lòng thử lại.';
+            $this->setFlash('error', $message);
             $this->redirect(url('/profile/index'));
         }
         session_regenerate_id(true);

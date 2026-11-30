@@ -1,0 +1,20 @@
+CREATE TABLE IF NOT EXISTS pending_registrations (
+    id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    email VARCHAR(191) NOT NULL,
+    full_name VARCHAR(150) NOT NULL,
+    phone VARCHAR(30) NOT NULL,
+    address VARCHAR(500) NOT NULL,
+    password_hash VARCHAR(255) NOT NULL,
+    code_hash CHAR(64) NOT NULL,
+    expires_at DATETIME NOT NULL,
+    attempts TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    last_sent_at DATETIME NOT NULL,
+    ip VARCHAR(45) DEFAULT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    resend_count TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    resend_window_started_at DATETIME NOT NULL,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_pending_registrations_email (email),
+    KEY idx_pending_registrations_expires_at (expires_at),
+    KEY idx_pending_registrations_ip_created (ip, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

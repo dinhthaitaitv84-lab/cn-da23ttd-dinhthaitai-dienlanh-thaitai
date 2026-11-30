@@ -79,7 +79,8 @@ class RequestModel
     {
         $statement = $this->conn->prepare(
             'SELECT r.id, r.code, r.title, r.description, r.address, r.preferred_time,
-                    r.priority, r.status, r.created_at, s.name AS service_name,
+                    r.priority, r.status, r.created_at, r.payment_status, r.payment_method,
+                    r.paid_amount, r.paid_at, s.name AS service_name,
                     d.name AS device_name, d.brand AS device_brand, d.model AS device_model,
                     c.name AS category_name, u.full_name AS technician_name, u.phone AS technician_phone
              FROM requests r
@@ -155,6 +156,22 @@ class RequestModel
             ':draft' => 'draft',
         ]);
         $request['quote'] = $quoteStatement->fetch(PDO::FETCH_ASSOC);
+        $request['collection_amount'] = null;
+        $acceptedQuoteStatement = $this->conn->prepare(
+            "SELECT total_amount FROM quotes
+             WHERE request_id = :request_id AND status = 'accepted'
+             ORDER BY id DESC LIMIT 1"
+        );
+        $acceptedQuoteStatement->execute([':request_id' => (int) $requestId]);
+        $acceptedQuote = $acceptedQuoteStatement->fetchColumn();
+        if ($acceptedQuote !== false) {
+            $request['collection_amount'] = (string) $acceptedQuote;
+        } elseif ($request['report']) {
+            $request['collection_amount'] = (float) $request['report']['labor_cost'];
+            foreach ($request['report_parts'] as $part) {
+                $request['collection_amount'] += (float) $part['qty'] * (float) $part['unit_price'];
+            }
+        }
 
         $reviewStatement = $this->conn->prepare(
             'SELECT rating, comment, created_at FROM reviews
