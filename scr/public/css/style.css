@@ -11965,6 +11965,84 @@ button:active,
     margin-top: auto;
 }
 
+.admin-main .dashboard-pending-callout {
+    border-color: var(--warning-border);
+    background: linear-gradient(135deg, var(--warning-soft), var(--surface));
+}
+
+.dashboard-pending-summary {
+    display: flex;
+    margin: 18px 0 20px;
+    align-items: center;
+    gap: 16px;
+}
+
+.dashboard-pending-count {
+    display: grid;
+    width: 76px;
+    height: 76px;
+    flex: 0 0 76px;
+    place-items: center;
+    border: 1px solid var(--warning-border);
+    border-radius: 50%;
+    background: var(--surface);
+    color: var(--warning);
+    font-size: 34px;
+    font-weight: 750;
+    line-height: 1;
+}
+
+.dashboard-pending-summary h2 {
+    margin: 0 0 6px;
+    font-size: 18px;
+    line-height: 1.35;
+}
+
+.dashboard-pending-summary p {
+    margin: 0;
+}
+
+.admin-main .dashboard-top-technicians {
+    border-color: var(--primary);
+    border-left-width: 4px;
+    box-shadow: 0 6px 18px rgba(8, 51, 110, .14);
+}
+
+.dashboard-top-technicians .dashboard-card-heading h2 {
+    color: var(--primary-dark);
+}
+
+.dashboard-top-technicians li:first-child {
+    margin: 0 -8px;
+    padding: 12px 8px;
+    border: 1px solid var(--warning-border);
+    border-radius: var(--radius-sm);
+    background: var(--warning-soft);
+}
+
+.dashboard-top-technicians .dashboard-rank {
+    display: grid;
+    width: 30px;
+    height: 30px;
+    flex: 0 0 30px;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--primary-soft);
+}
+
+.dashboard-top-technicians li:first-child .dashboard-rank {
+    background: var(--accent);
+    color: var(--on-accent);
+}
+
+.dashboard-top-technicians .dashboard-technician-revenue {
+    padding: 5px 8px;
+    border-radius: 6px;
+    background: var(--primary-soft);
+    color: var(--primary-dark);
+    font-weight: 700;
+}
+
 .dashboard-top-technicians .dashboard-card-link {
     margin-top: auto;
 }
@@ -12177,7 +12255,7 @@ button:active,
 
 .admin-main .request-filter-chips {
     display: flex;
-    margin: 0 16px 14px;
+    margin: 12px 16px 14px;
     align-items: center;
     flex-wrap: wrap;
     gap: 8px;
@@ -17866,5 +17944,105 @@ body:not(.admin-layout) .header-search-form button svg {
 @media (max-width: 639px) {
     .admin-main .report-services-table-wrap {
         max-height: 400px;
+    }
+}
+
+.admin-main .request-detail {
+    display: grid;
+    gap: 18px;
+}
+
+.admin-main .request-detail-header {
+    margin: 0;
+    padding: 20px 24px;
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--primary);
+    border-radius: var(--radius);
+    background: var(--surface);
+    box-shadow: var(--shadow);
+}
+
+.admin-main .request-detail-header h1 {
+    line-height: 1.2;
+}
+
+.admin-main .request-detail-header p {
+    color: var(--text);
+    font-weight: 550;
+}
+
+.admin-main .request-detail-layout {
+    grid-template-columns: minmax(0, 1.8fr) minmax(280px, .9fr);
+    align-items: start;
+    gap: 20px;
+}
+
+.admin-main .request-detail-processing {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    gap: 14px;
+}
+
+.admin-main .request-processing-heading {
+    grid-column: 1 / -1;
+    margin: 0;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+    color: var(--primary-dark);
+    font-size: 17px;
+}
+
+.admin-main .request-detail-processing .detail-section {
+    margin: 0;
+}
+
+.admin-main .request-detail-processing .payment-section p {
+    margin: 0 0 10px;
+    line-height: 1.6;
+}
+
+.admin-main .request-detail-processing .payment-section form {
+    margin-top: 12px;
+}
+
+.admin-main .request-detail-primary .admin-request-timeline {
+    grid-column: auto;
+    margin: 0;
+}
+
+@media (min-width: 1024px) {
+    .admin-main .request-detail-processing {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .admin-main .request-detail-processing .repair-report-section {
+        grid-column: 1 / -1;
+    }
+}
+
+@media (min-width: 640px) and (max-width: 1023px) {
+    .admin-main .request-detail-layout {
+        grid-template-columns: minmax(0, 1.45fr) minmax(250px, 1fr);
+        gap: 16px;
+    }
+
+    .admin-main .request-detail-sidebar {
+        position: static;
+    }
+}
+
+@media (max-width: 639px) {
+    .admin-main .request-detail-header {
+        padding: 16px;
+    }
+
+    .admin-main .request-detail-layout,
+    .admin-main .request-detail-processing {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .admin-main .request-detail-processing .repair-report-section {
+        grid-column: auto;
     }
 }

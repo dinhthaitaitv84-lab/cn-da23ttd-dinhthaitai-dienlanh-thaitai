@@ -1,5 +1,6 @@
 <?php
 $dashboardRevenueTotal = array_sum(array_column($dashboardRevenue['items'], 'value'));
+$pendingRequestsCount = (int) $stats['pending'];
 $otherRequestStatuses = max(0, (int) $stats['requests'] - (int) $stats['pending'] - (int) $stats['completed']);
 $dashboardStatusSeries = [
     ['label' => 'Chờ tiếp nhận', 'value' => (int) $stats['pending']],
@@ -70,7 +71,13 @@ $dashboardStatusSeries = [
 <section class="dashboard-action-grid grid-2">
     <article class="dashboard-pending-callout">
         <span class="dashboard-callout-label">CẦN XỬ LÝ</span>
-        <h2><?= (int) $stats['pending'] ?> yêu cầu đang chờ tiếp nhận</h2>
+        <div class="dashboard-pending-summary">
+            <strong class="dashboard-pending-count"><?= $pendingRequestsCount ?></strong>
+            <div>
+                <h2><?= $pendingRequestsCount > 0 ? 'yêu cầu đang chờ tiếp nhận' : 'Không có yêu cầu tồn đọng' ?></h2>
+                <p><?= $pendingRequestsCount > 0 ? 'Tiếp nhận sớm để bắt đầu xử lý yêu cầu.' : 'Yêu cầu mới sẽ hiển thị tại đây.' ?></p>
+            </div>
+        </div>
         <a class="button" href="<?= htmlspecialchars(url('/admin/requests?status=pending'), ENT_QUOTES, 'UTF-8') ?>">Xem yêu cầu</a>
     </article>
     <article class="card dashboard-top-technicians">

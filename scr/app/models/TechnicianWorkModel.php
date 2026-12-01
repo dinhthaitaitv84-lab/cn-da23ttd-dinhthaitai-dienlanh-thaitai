@@ -608,6 +608,12 @@ class TechnicianWorkModel
                 return 'amount';
             }
 
+            $replaceQuotes = $this->conn->prepare(
+                "UPDATE quotes SET status = 'draft'
+                 WHERE request_id = :request_id AND status IN ('sent', 'accepted')"
+            );
+            $replaceQuotes->execute([':request_id' => (int) $requestId]);
+
             $quote = $this->conn->prepare(
                 "INSERT INTO quotes (request_id, total_amount, status)
                  VALUES (:request_id, :total_amount, 'sent')"

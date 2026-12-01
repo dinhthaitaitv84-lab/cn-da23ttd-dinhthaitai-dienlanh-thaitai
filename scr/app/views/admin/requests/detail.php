@@ -41,82 +41,104 @@
                 <?php endif; ?>
             </section>
 
-            <section class="detail-section card">
-                <h2>Báo cáo sửa chữa</h2>
-                <?php if (!empty($request['report'])): ?>
-                    <div class="request-info-grid info-grid">
-                        <div><strong>Nguyên nhân</strong><span><?= nl2br(htmlspecialchars($request['report']['cause'] ?? '', ENT_QUOTES, 'UTF-8')) ?></span></div>
-                        <div><strong>Phương án xử lý</strong><span><?= nl2br(htmlspecialchars($request['report']['solution'] ?? '', ENT_QUOTES, 'UTF-8')) ?></span></div>
-                        <div><strong>Công thợ</strong><span><?= number_format((float) $request['report']['labor_cost'], 0, ',', '.') ?>&nbsp;₫</span></div>
-                        <div><strong>Bảo hành</strong><span><?= (int) $request['report']['warranty_months'] ?> tháng</span></div>
-                        <?php if ($request['collection_amount'] !== null): ?>
-                            <div><strong>Tổng chi phí</strong><span><?= number_format((float) $request['collection_amount'], 2, ',', '.') ?>&nbsp;₫</span></div>
+            <section class="request-detail-processing">
+                <h2 class="request-processing-heading">Kết quả xử lý và chi phí</h2>
+                <section class="detail-section card repair-report-section">
+                    <h2>Báo cáo sửa chữa</h2>
+                    <?php if (!empty($request['report'])): ?>
+                        <div class="request-info-grid info-grid">
+                            <div><strong>Nguyên nhân</strong><span><?= nl2br(htmlspecialchars($request['report']['cause'] ?? '', ENT_QUOTES, 'UTF-8')) ?></span></div>
+                            <div><strong>Phương án xử lý</strong><span><?= nl2br(htmlspecialchars($request['report']['solution'] ?? '', ENT_QUOTES, 'UTF-8')) ?></span></div>
+                            <div><strong>Công thợ</strong><span><?= number_format((float) $request['report']['labor_cost'], 0, ',', '.') ?>&nbsp;₫</span></div>
+                            <div><strong>Bảo hành</strong><span><?= (int) $request['report']['warranty_months'] ?> tháng</span></div>
+                            <?php if ($request['collection_amount'] !== null): ?>
+                                <div><strong>Tổng chi phí</strong><span><?= number_format((float) $request['collection_amount'], 2, ',', '.') ?>&nbsp;₫</span></div>
+                            <?php endif; ?>
+                        </div>
+                        <h3>Linh kiện thay thế</h3>
+                        <?php if (!empty($request['report_parts'])): ?>
+                            <div class="table-wrap quote-table-wrap">
+                                <table class="quote-table">
+                                    <thead><tr><th>Linh kiện</th><th>Số lượng</th><th>Đơn giá</th><th>Thành tiền</th></tr></thead>
+                                    <tbody>
+                                    <?php foreach ($request['report_parts'] as $part): ?>
+                                        <tr>
+                                            <td><?= htmlspecialchars($part['name'], ENT_QUOTES, 'UTF-8') ?></td>
+                                            <td><?= htmlspecialchars(rtrim(rtrim(number_format((float) $part['qty'], 2, '.', ''), '0'), '.'), ENT_QUOTES, 'UTF-8') ?> <?= htmlspecialchars($part['unit'], ENT_QUOTES, 'UTF-8') ?></td>
+                                            <td><?= number_format((float) $part['unit_price'], 0, ',', '.') ?>&nbsp;₫</td>
+                                            <td><?= number_format((float) $part['qty'] * (float) $part['unit_price'], 0, ',', '.') ?>&nbsp;₫</td>
+                                        </tr>
+                                    <?php endforeach; ?>
+                                    </tbody>
+                                </table>
+                            </div>
+                        <?php else: ?>
+                            <div class="empty-state"><span>Không sử dụng linh kiện thay thế.</span></div>
                         <?php endif; ?>
-                    </div>
-                    <h3>Linh kiện thay thế</h3>
-                    <?php if (!empty($request['report_parts'])): ?>
-                        <div class="table-wrap quote-table-wrap">
-                            <table class="quote-table">
-                                <thead><tr><th>Linh kiện</th><th>Số lượng</th><th>Đơn giá</th><th>Thành tiền</th></tr></thead>
-                                <tbody>
-                                <?php foreach ($request['report_parts'] as $part): ?>
-                                    <tr>
-                                        <td><?= htmlspecialchars($part['name'], ENT_QUOTES, 'UTF-8') ?></td>
-                                        <td><?= htmlspecialchars(rtrim(rtrim(number_format((float) $part['qty'], 2, '.', ''), '0'), '.'), ENT_QUOTES, 'UTF-8') ?> <?= htmlspecialchars($part['unit'], ENT_QUOTES, 'UTF-8') ?></td>
-                                        <td><?= number_format((float) $part['unit_price'], 0, ',', '.') ?>&nbsp;₫</td>
-                                        <td><?= number_format((float) $part['qty'] * (float) $part['unit_price'], 0, ',', '.') ?>&nbsp;₫</td>
-                                    </tr>
-                                <?php endforeach; ?>
-                                </tbody>
-                            </table>
+                    <?php else: ?>
+                        <div class="empty-state"><span class="empty-state-icon"><?= icon('tool') ?></span><span>Chưa có báo cáo sửa chữa.</span></div>
+                    <?php endif; ?>
+                </section>
+
+                <section class="detail-section card quote-section">
+                    <h2>Báo giá</h2>
+                    <?php if (!empty($request['quote'])): ?>
+                        <div class="quote-status">
+                            <span class="badge badge-quote-<?= htmlspecialchars($request['quote']['status'], ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($request['quote']['status'], ENT_QUOTES, 'UTF-8') ?></span>
+                            <strong><?= number_format((float) $request['quote']['total_amount'], 0, ',', '.') ?>&nbsp;₫</strong>
                         </div>
                     <?php else: ?>
-                        <div class="empty-state"><span>Không sử dụng linh kiện thay thế.</span></div>
+                        <div class="empty-state"><span class="empty-state-icon"><?= icon('request') ?></span><span>Chưa có báo giá.</span></div>
                     <?php endif; ?>
-                <?php else: ?>
-                    <div class="empty-state"><span class="empty-state-icon"><?= icon('tool') ?></span><span>Chưa có báo cáo sửa chữa.</span></div>
-                <?php endif; ?>
+                </section>
+
+                <section class="detail-section card payment-section">
+                    <h2>Thanh toán</h2>
+                    <p><strong>Trạng thái:</strong> <?= $request['payment_status'] === 'paid' ? 'Đã thu' : 'Chưa thu' ?></p>
+                    <p><strong>Tổng tiền cần thu:</strong> <?= $request['collection_amount'] === null ? 'Chưa xác định' : number_format((float) $request['collection_amount'], 2, ',', '.') . '&nbsp;₫' ?></p>
+                    <?php if ($request['payment_status'] === 'paid'): ?>
+                        <p><strong>Hình thức:</strong> <?= $request['payment_method'] === 'cash' ? 'Tiền mặt' : 'Chuyển khoản' ?></p>
+                        <p><strong>Số tiền đã thu:</strong> <?= number_format((float) $request['paid_amount'], 2, ',', '.') ?>&nbsp;₫</p>
+                        <?php if (!empty($request['paid_at'])): ?><p><strong>Thời gian thu:</strong> <?= htmlspecialchars(date('d/m/Y H:i', strtotime($request['paid_at'])), ENT_QUOTES, 'UTF-8') ?></p><?php endif; ?>
+                        <form method="post" action="<?= htmlspecialchars(url('/admin/requestPayment/' . (int) $request['id']), ENT_QUOTES, 'UTF-8') ?>" data-confirm="Hủy xác nhận đã thu tiền?">
+                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($this->csrfToken(), ENT_QUOTES, 'UTF-8') ?>">
+                            <input type="hidden" name="payment_action" value="unpaid">
+                            <button class="button-danger" type="submit">Hủy xác nhận thu tiền</button>
+                        </form>
+                    <?php elseif ($request['status'] === 'completed' && $request['collection_amount'] !== null): ?>
+                        <form method="post" action="<?= htmlspecialchars(url('/admin/requestPayment/' . (int) $request['id']), ENT_QUOTES, 'UTF-8') ?>">
+                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($this->csrfToken(), ENT_QUOTES, 'UTF-8') ?>">
+                            <input type="hidden" name="payment_action" value="paid">
+                            <div class="form-group">
+                                <label for="admin_payment_method">Hình thức thu tiền</label>
+                                <select id="admin_payment_method" name="payment_method" required>
+                                    <option value="">Chọn hình thức</option>
+                                    <option value="cash">Tiền mặt</option>
+                                    <option value="transfer">Chuyển khoản</option>
+                                </select>
+                            </div>
+                            <button type="submit">Xác nhận đã thu tiền</button>
+                        </form>
+                    <?php endif; ?>
+                </section>
             </section>
 
-            <section class="detail-section card quote-section">
-                <h2>Báo giá</h2>
-                <?php if (!empty($request['quote'])): ?>
-                    <div class="quote-status">
-                        <span class="badge badge-quote-<?= htmlspecialchars($request['quote']['status'], ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($request['quote']['status'], ENT_QUOTES, 'UTF-8') ?></span>
-                        <strong><?= number_format((float) $request['quote']['total_amount'], 0, ',', '.') ?>&nbsp;₫</strong>
-                    </div>
+            <section class="detail-section card admin-request-timeline">
+                <h2>Lịch sử xử lý</h2>
+                <?php if (!empty($request['logs'])): ?>
+                    <ol class="request-timeline timeline">
+                        <?php foreach ($request['logs'] as $log): ?>
+                            <li data-status="<?= htmlspecialchars($log['status'], ENT_QUOTES, 'UTF-8') ?>">
+                                <div class="timeline-content">
+                                    <span class="badge badge-status badge-<?= htmlspecialchars($log['status'], ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($statusLabels[$log['status']] ?? $log['status'], ENT_QUOTES, 'UTF-8') ?></span>
+                                    <?php if (!empty($log['note'])): ?><p><?= nl2br(htmlspecialchars($log['note'], ENT_QUOTES, 'UTF-8')) ?></p><?php endif; ?>
+                                    <time><?= htmlspecialchars(date('d/m/Y H:i', strtotime($log['created_at'])), ENT_QUOTES, 'UTF-8') ?> · <?= htmlspecialchars($log['changed_by_name'], ENT_QUOTES, 'UTF-8') ?></time>
+                                </div>
+                            </li>
+                        <?php endforeach; ?>
+                    </ol>
                 <?php else: ?>
-                    <div class="empty-state"><span class="empty-state-icon"><?= icon('request') ?></span><span>Chưa có báo giá.</span></div>
-                <?php endif; ?>
-            </section>
-
-            <section class="detail-section card">
-                <h2>Thanh toán</h2>
-                <p><strong>Trạng thái:</strong> <?= $request['payment_status'] === 'paid' ? 'Đã thu' : 'Chưa thu' ?></p>
-                <p><strong>Tổng tiền cần thu:</strong> <?= $request['collection_amount'] === null ? 'Chưa xác định' : number_format((float) $request['collection_amount'], 2, ',', '.') . '&nbsp;₫' ?></p>
-                <?php if ($request['payment_status'] === 'paid'): ?>
-                    <p><strong>Hình thức:</strong> <?= $request['payment_method'] === 'cash' ? 'Tiền mặt' : 'Chuyển khoản' ?></p>
-                    <p><strong>Số tiền đã thu:</strong> <?= number_format((float) $request['paid_amount'], 2, ',', '.') ?>&nbsp;₫</p>
-                    <?php if (!empty($request['paid_at'])): ?><p><strong>Thời gian thu:</strong> <?= htmlspecialchars(date('d/m/Y H:i', strtotime($request['paid_at'])), ENT_QUOTES, 'UTF-8') ?></p><?php endif; ?>
-                    <form method="post" action="<?= htmlspecialchars(url('/admin/requestPayment/' . (int) $request['id']), ENT_QUOTES, 'UTF-8') ?>" data-confirm="Hủy xác nhận đã thu tiền?">
-                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($this->csrfToken(), ENT_QUOTES, 'UTF-8') ?>">
-                        <input type="hidden" name="payment_action" value="unpaid">
-                        <button class="button-danger" type="submit">Hủy xác nhận thu tiền</button>
-                    </form>
-                <?php elseif ($request['status'] === 'completed' && $request['collection_amount'] !== null): ?>
-                    <form method="post" action="<?= htmlspecialchars(url('/admin/requestPayment/' . (int) $request['id']), ENT_QUOTES, 'UTF-8') ?>">
-                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($this->csrfToken(), ENT_QUOTES, 'UTF-8') ?>">
-                        <input type="hidden" name="payment_action" value="paid">
-                        <div class="form-group">
-                            <label for="admin_payment_method">Hình thức thu tiền</label>
-                            <select id="admin_payment_method" name="payment_method" required>
-                                <option value="">Chọn hình thức</option>
-                                <option value="cash">Tiền mặt</option>
-                                <option value="transfer">Chuyển khoản</option>
-                            </select>
-                        </div>
-                        <button type="submit">Xác nhận đã thu tiền</button>
-                    </form>
+                    <div class="empty-state"><span class="empty-state-icon"><?= icon('calendar') ?></span><span>Chưa có lịch sử xử lý.</span></div>
                 <?php endif; ?>
             </section>
         </div>
@@ -202,24 +224,6 @@
         </aside>
     </div>
 
-    <section class="detail-section card admin-request-timeline">
-        <h2>Lịch sử xử lý</h2>
-        <?php if (!empty($request['logs'])): ?>
-            <ol class="request-timeline timeline">
-                <?php foreach ($request['logs'] as $log): ?>
-                    <li data-status="<?= htmlspecialchars($log['status'], ENT_QUOTES, 'UTF-8') ?>">
-                        <div class="timeline-content">
-                            <span class="badge badge-status badge-<?= htmlspecialchars($log['status'], ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($statusLabels[$log['status']] ?? $log['status'], ENT_QUOTES, 'UTF-8') ?></span>
-                            <?php if (!empty($log['note'])): ?><p><?= nl2br(htmlspecialchars($log['note'], ENT_QUOTES, 'UTF-8')) ?></p><?php endif; ?>
-                            <time><?= htmlspecialchars(date('d/m/Y H:i', strtotime($log['created_at'])), ENT_QUOTES, 'UTF-8') ?> · <?= htmlspecialchars($log['changed_by_name'], ENT_QUOTES, 'UTF-8') ?></time>
-                        </div>
-                    </li>
-                <?php endforeach; ?>
-            </ol>
-        <?php else: ?>
-            <div class="empty-state"><span class="empty-state-icon"><?= icon('calendar') ?></span><span>Chưa có lịch sử xử lý.</span></div>
-        <?php endif; ?>
-    </section>
 </section>
 <dialog class="image-dialog" aria-label="Ảnh yêu cầu">
     <form method="dialog"><button class="button-secondary" type="submit">Đóng</button></form>

@@ -567,6 +567,11 @@ class AdminRequestModel
                 ':note' => 'Đã phân công kỹ thuật viên: ' . $technicianData['full_name'],
                 ':changed_by' => (int) $adminId,
             ]);
+            $oldTechnicianId = (int) ($request['technician_id'] ?? 0);
+            if ($oldTechnicianId > 0 && $oldTechnicianId !== (int) $technicianId) {
+                $this->syncTechnicianStatus($oldTechnicianId);
+            }
+            $this->syncTechnicianStatus((int) $technicianId);
             $this->conn->commit();
             return 'assigned';
         } catch (Throwable $exception) {
@@ -581,14 +586,16 @@ class AdminRequestModel
     {
         $this->conn->beginTransaction();
         try {
-            $check = $this->conn->prepare('SELECT status FROM requests WHERE id = :id FOR UPDATE');
+            $check = $this->conn->prepare(
+                'SELECT status, technician_id FROM requests WHERE id = :id FOR UPDATE'
+            );
             $check->execute([':id' => (int) $requestId]);
-            $status = $check->fetchColumn();
-            if ($status === false) {
+            $request = $check->fetch(PDO::FETCH_ASSOC);
+            if (!$request) {
                 $this->conn->rollBack();
                 return 'missing';
             }
-            if ($status === 'completed' || $status === 'cancelled') {
+            if ($request['status'] === 'completed' || $request['status'] === 'cancelled') {
                 $this->conn->rollBack();
                 return 'closed';
             }
@@ -605,6 +612,9 @@ class AdminRequestModel
                 ':note' => 'Admin hủy yêu cầu: ' . $reason,
                 ':changed_by' => (int) $adminId,
             ]);
+            if ((int) $request['technician_id'] > 0) {
+                $this->syncTechnicianStatus((int) $request['technician_id']);
+            }
             $this->conn->commit();
             return 'cancelled';
         } catch (Throwable $exception) {
@@ -613,5 +623,23 @@ class AdminRequestModel
             }
             throw $exception;
         }
+    }
+
+    private function syncTechnicianStatus($technicianId)
+    {
+        $busyCheck = $this->conn->prepare(
+            "SELECT COUNT(*) FROM requests
+             WHERE technician_id = :technician_id AND status IN ('checking', 'repairing')"
+        );
+        $busyCheck->execute([':technician_id' => (int) $technicianId]);
+        $status = (int) $busyCheck->fetchColumn() > 0 ? 'busy' : 'available';
+        $update = $this->conn->prepare(
+            "UPDATE technicians SET status = :status
+             WHERE id = :id AND status <> 'off'"
+        );
+        $update->execute([
+            ':status' => $status,
+            ':id' => (int) $technicianId,
+        ]);
     }
 }
