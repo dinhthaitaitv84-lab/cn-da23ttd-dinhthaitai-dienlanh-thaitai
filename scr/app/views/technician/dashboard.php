@@ -48,10 +48,12 @@
                     <div class="technician-task-main">
                         <div class="technician-task-heading">
                             <a class="table-primary-link" href="<?= htmlspecialchars(url('/technicianWork/detail/' . (int) $job['id']), ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($job['code'], ENT_QUOTES, 'UTF-8') ?></a>
+                            <?php if (($job['source'] ?? 'web') === 'phone'): ?><span class="badge badge-success">Hotline</span><?php endif; ?>
                             <time datetime="<?= htmlspecialchars(date('c', strtotime($job['preferred_time'])), ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars(date('d/m/Y · H:i', strtotime($job['preferred_time'])), ENT_QUOTES, 'UTF-8') ?></time>
                         </div>
                         <strong><?= htmlspecialchars($job['title'], ENT_QUOTES, 'UTF-8') ?></strong>
                         <span><?= htmlspecialchars($job['service_name'], ENT_QUOTES, 'UTF-8') ?></span>
+                        <?php if (($job['source'] ?? 'web') === 'phone' && !empty($job['customer_name'])): ?><small><?= htmlspecialchars($job['customer_name'], ENT_QUOTES, 'UTF-8') ?></small><?php endif; ?>
                         <div class="technician-task-meta">
                             <span class="badge badge-status badge-<?= htmlspecialchars($job['status'], ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($statusLabels[$job['status']] ?? $job['status'], ENT_QUOTES, 'UTF-8') ?></span>
                             <span class="badge badge-priority badge-priority-<?= htmlspecialchars($job['priority'], ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars(['low' => 'Thấp', 'normal' => 'Bình thường', 'high' => 'Cao', 'urgent' => 'Khẩn cấp'][$job['priority']] ?? $job['priority'], ENT_QUOTES, 'UTF-8') ?></span>
@@ -88,6 +90,7 @@
                         </time>
                         <div class="technician-upcoming-copy">
                             <strong><?= htmlspecialchars($event['code'] ?? 'Lịch cá nhân', ENT_QUOTES, 'UTF-8') ?></strong>
+                            <?php if (($event['source'] ?? 'web') === 'phone'): ?><span class="badge badge-success">Hotline</span><?php endif; ?>
                             <span><?= htmlspecialchars($event['title'] ?? ($event['note'] ?? ''), ENT_QUOTES, 'UTF-8') ?></span>
                             <?php if (!empty($event['customer_name'])): ?><small><?= htmlspecialchars($event['customer_name'], ENT_QUOTES, 'UTF-8') ?></small><?php endif; ?>
                             <?php if (!empty($event['request_id'])): ?>

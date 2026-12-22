@@ -97,7 +97,8 @@ class ReportModel
     {
         list($revenueCondition, $revenueParams) = $this->revenueRange($start, $end);
         $revenue = $this->conn->prepare(
-            "SELECT COALESCE(SUM(accepted_quotes.total_amount), 0) AS revenue, COUNT(requests.id) AS completed
+            "SELECT COALESCE(SUM(COALESCE(requests.paid_amount, accepted_quotes.total_amount, 0)), 0) AS revenue,
+                    COUNT(requests.id) AS completed
              FROM requests
              LEFT JOIN (
                 SELECT request_id, SUM(total_amount) AS total_amount
@@ -142,9 +143,9 @@ class ReportModel
         if ($monthly) {
             $statement = $this->conn->prepare(
                 "SELECT DATE_FORMAT({$completedAt}, '%Y-%m-01') AS period,
-                        COALESCE(SUM(accepted_quotes.total_amount), 0) AS revenue
+                        COALESCE(SUM(COALESCE(requests.paid_amount, accepted_quotes.total_amount, 0)), 0) AS revenue
                  FROM requests
-                 INNER JOIN (
+                 LEFT JOIN (
                     SELECT request_id, SUM(total_amount) AS total_amount
                     FROM quotes WHERE status = 'accepted' GROUP BY request_id
                  ) accepted_quotes ON accepted_quotes.request_id = requests.id
@@ -156,9 +157,9 @@ class ReportModel
         } else {
             $statement = $this->conn->prepare(
                 "SELECT DATE({$completedAt}) AS period,
-                        COALESCE(SUM(accepted_quotes.total_amount), 0) AS revenue
+                        COALESCE(SUM(COALESCE(requests.paid_amount, accepted_quotes.total_amount, 0)), 0) AS revenue
                  FROM requests
-                 INNER JOIN (
+                 LEFT JOIN (
                     SELECT request_id, SUM(total_amount) AS total_amount
                     FROM quotes WHERE status = 'accepted' GROUP BY request_id
                  ) accepted_quotes ON accepted_quotes.request_id = requests.id
@@ -218,10 +219,10 @@ class ReportModel
                     SUM(CASE WHEN requests.status = 'completed' THEN 1 ELSE 0 END) AS completed_count,
                     COALESCE(SUM(CASE WHEN requests.status = 'completed'
                         AND {$completedAt} >= :revenue_start AND {$completedAt} < :revenue_end
-                        THEN (SELECT COALESCE(SUM(service_quotes.total_amount), 0)
+                        THEN COALESCE(requests.paid_amount, (SELECT SUM(service_quotes.total_amount)
                               FROM quotes service_quotes
                               WHERE service_quotes.request_id = requests.id
-                                AND service_quotes.status = 'accepted')
+                                AND service_quotes.status = 'accepted'), 0)
                         ELSE 0 END), 0) AS revenue
              FROM services
              INNER JOIN service_categories ON service_categories.id = services.category_id
@@ -299,10 +300,10 @@ class ReportModel
                     SUM(CASE WHEN requests.status = 'completed' THEN 1 ELSE 0 END) AS completed_count,
                     COALESCE(SUM(CASE WHEN requests.status = 'completed'
                         AND {$completedAt} >= :revenue_start AND {$completedAt} < :revenue_end
-                        THEN (SELECT COALESCE(SUM(technician_quotes.total_amount), 0)
+                        THEN COALESCE(requests.paid_amount, (SELECT SUM(technician_quotes.total_amount)
                               FROM quotes technician_quotes
                               WHERE technician_quotes.request_id = requests.id
-                                AND technician_quotes.status = 'accepted')
+                                AND technician_quotes.status = 'accepted'), 0)
                         ELSE 0 END), 0) AS revenue,
                     COALESCE(AVG(CASE WHEN requests.status = 'completed'
                         THEN TIMESTAMPDIFF(MINUTE, requests.created_at, {$completedAt}) / 60 END), 0) AS average_hours,
@@ -433,7 +434,7 @@ class ReportModel
         $statement = $this->conn->prepare(
             "SELECT technicians.id, users.full_name,
                     COUNT(requests.id) AS completed_count,
-                    COALESCE(SUM(accepted_quotes.total_amount), 0) AS revenue
+                    COALESCE(SUM(COALESCE(requests.paid_amount, accepted_quotes.total_amount, 0)), 0) AS revenue
              FROM technicians
              INNER JOIN users ON users.id = technicians.user_id
              LEFT JOIN requests ON requests.technician_id = technicians.id

@@ -24,7 +24,7 @@ class Controller {
 
         extract($data, EXTR_SKIP);
         $baseUrl = BASE_URL;
-        $publicViewPrefixes = ['home/', 'service/', 'auth/', 'errors/'];
+        $publicViewPrefixes = ['home/', 'service/', 'auth/', 'track/', 'errors/'];
         $adminViewPrefixes = ['admin/', 'technician/', 'report/'];
         $isPublicView = false;
         foreach ($publicViewPrefixes as $prefix) {

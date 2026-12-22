@@ -160,11 +160,6 @@ class CustomerModel
             );
             $deleteDevices->execute([':customer_id' => (int) $customerId]);
 
-            $deletePendingRegistration = $this->conn->prepare(
-                'DELETE FROM pending_registrations WHERE email = :email'
-            );
-            $deletePendingRegistration->execute([':email' => $customer['email']]);
-
             $activityTableCheck = $this->conn->prepare(
                 'SELECT COUNT(*) FROM information_schema.tables
                  WHERE table_schema = DATABASE() AND table_name = :table_name'

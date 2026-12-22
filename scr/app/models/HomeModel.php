@@ -62,9 +62,11 @@ class HomeModel
     public function getRecentReviews()
     {
         $statement = $this->conn->prepare(
-            'SELECT reviews.rating, reviews.comment, reviews.created_at, users.full_name AS customer_name
+            'SELECT reviews.rating, reviews.comment, reviews.created_at,
+                    COALESCE(users.full_name, requests.guest_name) AS customer_name
              FROM reviews
-             INNER JOIN users ON users.id = reviews.customer_id
+             LEFT JOIN users ON users.id = reviews.customer_id
+             LEFT JOIN requests ON requests.id = reviews.request_id
              ORDER BY reviews.created_at DESC, reviews.id DESC
              LIMIT 3'
         );

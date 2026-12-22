@@ -30,11 +30,72 @@ class AdminRequestModel
                 : $value;
         }
         if (($filters['search'] ?? '') !== '') {
-            $conditions[] = '(r.code LIKE :code_search OR u.full_name LIKE :name_search)';
+            $conditions[] = '(r.code LIKE :code_search OR COALESCE(u.full_name, r.guest_name) LIKE :name_search)';
             $parameters[':code_search'] = '%' . $filters['search'] . '%';
             $parameters[':name_search'] = '%' . $filters['search'] . '%';
         }
         return [$conditions, $parameters];
+    }
+
+    private function phoneOrderConditions($filters)
+    {
+        $conditions = ["r.source = 'phone'"];
+        $parameters = [];
+        $status = trim((string) ($filters['status'] ?? ''));
+        if ($status !== '') {
+            $conditions[] = 'r.status = :status';
+            $parameters[':status'] = $status;
+        }
+        $search = trim((string) ($filters['search'] ?? ''));
+        if ($search !== '') {
+            $conditions[] = '(r.code LIKE :code_search
+                OR COALESCE(u.full_name, r.guest_name) LIKE :name_search
+                OR COALESCE(u.phone, r.guest_phone) LIKE :phone_search)';
+            $pattern = '%' . $search . '%';
+            $parameters[':code_search'] = $pattern;
+            $parameters[':name_search'] = $pattern;
+            $parameters[':phone_search'] = $pattern;
+        }
+        return [$conditions, $parameters];
+    }
+
+    public function countPhoneOrders($filters)
+    {
+        list($conditions, $parameters) = $this->phoneOrderConditions($filters);
+        $statement = $this->conn->prepare(
+            'SELECT COUNT(*) FROM requests r
+             LEFT JOIN users u ON u.id = r.customer_id
+             WHERE ' . implode(' AND ', $conditions)
+        );
+        $statement->execute($parameters);
+        return (int) $statement->fetchColumn();
+    }
+
+    public function getPhoneOrders($filters, $limit, $offset)
+    {
+        list($conditions, $parameters) = $this->phoneOrderConditions($filters);
+        $statement = $this->conn->prepare(
+            'SELECT r.id, r.code, r.guest_name, r.guest_phone, r.priority, r.status,
+                    r.quoted_amount, r.technician_id, r.created_at,
+                    COALESCE(u.full_name, r.guest_name) AS customer_name,
+                    COALESCE(u.phone, r.guest_phone) AS customer_phone,
+                    s.name AS service_name, tu.full_name AS technician_name
+             FROM requests r
+             LEFT JOIN users u ON u.id = r.customer_id
+             INNER JOIN services s ON s.id = r.service_id
+             LEFT JOIN technicians t ON t.id = r.technician_id
+             LEFT JOIN users tu ON tu.id = t.user_id
+             WHERE ' . implode(' AND ', $conditions) . '
+             ORDER BY r.created_at DESC, r.id DESC
+             LIMIT :limit OFFSET :offset'
+        );
+        foreach ($parameters as $key => $value) {
+            $statement->bindValue($key, $value);
+        }
+        $statement->bindValue(':limit', (int) $limit, PDO::PARAM_INT);
+        $statement->bindValue(':offset', (int) $offset, PDO::PARAM_INT);
+        $statement->execute();
+        return $statement->fetchAll(PDO::FETCH_ASSOC);
     }
 
     public function countAll($filters)
@@ -42,7 +103,7 @@ class AdminRequestModel
         list($conditions, $parameters) = $this->conditions($filters);
         $statement = $this->conn->prepare(
             'SELECT COUNT(*) FROM requests r
-             INNER JOIN users u ON u.id = r.customer_id
+             LEFT JOIN users u ON u.id = r.customer_id
              INNER JOIN services s ON s.id = r.service_id
             INNER JOIN service_categories c ON c.id = s.category_id
             WHERE ' . implode(' AND ', $conditions)
@@ -56,11 +117,13 @@ class AdminRequestModel
         list($conditions, $parameters) = $this->conditions($filters);
         $statement = $this->conn->prepare(
             'SELECT r.id, r.code, r.priority, r.status, r.created_at,
-                    u.full_name AS customer_name, s.name AS service_name,
+                    COALESCE(u.full_name, r.guest_name) AS customer_name,
+                    COALESCE(u.phone, r.guest_phone) AS customer_phone,
+                    r.source, s.name AS service_name,
                     t.id AS technician_id, tu.full_name AS technician_name,
                     c.name AS category_name
              FROM requests r
-             INNER JOIN users u ON u.id = r.customer_id
+             LEFT JOIN users u ON u.id = r.customer_id
              INNER JOIN services s ON s.id = r.service_id
              INNER JOIN service_categories c ON c.id = s.category_id
              LEFT JOIN technicians t ON t.id = r.technician_id
@@ -80,15 +143,20 @@ class AdminRequestModel
     public function find($id)
     {
         $statement = $this->conn->prepare(
-            'SELECT r.id, r.code, r.customer_id, r.service_id, r.device_id, r.title, r.description,
+            'SELECT r.id, r.code, r.customer_id, r.guest_name, r.guest_phone, r.source, r.created_by,
+                    r.service_id, r.device_id, r.title, r.description,
                     r.address, r.preferred_time, r.priority, r.status, r.technician_id, r.created_at,
-                    r.payment_status, r.payment_method, r.paid_amount, r.paid_at,
-                    u.full_name AS customer_name, u.email AS customer_email, u.phone AS customer_phone,
+                    r.payment_status, r.payment_method, r.paid_amount, r.paid_at, r.quoted_amount,
+                    r.tech_accepted_at, r.location_url, r.location_updated_at,
+                    r.travel_fee_status, r.travel_distance_km, r.travel_fee_amount,
+                    r.token_expires_at, r.confirm_expires_at, r.customer_confirmed_at, r.confirmed_via,
+                    COALESCE(u.full_name, r.guest_name) AS customer_name, u.email AS customer_email,
+                    COALESCE(u.phone, r.guest_phone) AS customer_phone,
                     s.name AS service_name, s.est_minutes, c.name AS category_name,
                     d.name AS device_name, d.brand AS device_brand, d.model AS device_model,
                     t.status AS technician_status, tu.full_name AS technician_name
              FROM requests r
-             INNER JOIN users u ON u.id = r.customer_id
+             LEFT JOIN users u ON u.id = r.customer_id
              INNER JOIN services s ON s.id = r.service_id
              INNER JOIN service_categories c ON c.id = s.category_id
              LEFT JOIN devices d ON d.id = r.device_id
@@ -146,9 +214,9 @@ class AdminRequestModel
 
         $review = $this->conn->prepare(
             'SELECT reviews.rating, reviews.comment, reviews.created_at,
-                    users.full_name AS reviewer_name, technician_users.full_name AS technician_name
+                    COALESCE(users.full_name, requests.guest_name) AS reviewer_name, technician_users.full_name AS technician_name
              FROM reviews
-             INNER JOIN users ON users.id = reviews.customer_id
+             LEFT JOIN users ON users.id = reviews.customer_id
              LEFT JOIN requests ON requests.id = reviews.request_id
              LEFT JOIN technicians ON technicians.id = requests.technician_id
              LEFT JOIN users AS technician_users ON technician_users.id = technicians.user_id
@@ -253,6 +321,15 @@ class AdminRequestModel
 
     private function collectionAmount($requestId)
     {
+        $phoneOrder = $this->conn->prepare(
+            "SELECT quoted_amount FROM requests WHERE id = :request_id AND source = 'phone'"
+        );
+        $phoneOrder->execute([':request_id' => (int) $requestId]);
+        $phoneAmount = $phoneOrder->fetchColumn();
+        if ($phoneAmount !== false) {
+            return $phoneAmount === null ? null : (string) $phoneAmount;
+        }
+
         $quote = $this->conn->prepare(
             "SELECT total_amount FROM quotes
              WHERE request_id = :request_id AND status = 'accepted'
@@ -313,11 +390,11 @@ class AdminRequestModel
         }
         $statement = $this->conn->prepare(
             'SELECT reviews.id, reviews.request_id, reviews.rating, reviews.comment, reviews.created_at,
-                    customer_users.full_name AS customer_name, requests.code,
+                    COALESCE(customer_users.full_name, requests.guest_name) AS customer_name, requests.code,
                     technician_users.full_name AS technician_name
              FROM reviews
              INNER JOIN requests ON requests.id = reviews.request_id
-             INNER JOIN users AS customer_users ON customer_users.id = reviews.customer_id
+             LEFT JOIN users AS customer_users ON customer_users.id = reviews.customer_id
              LEFT JOIN technicians ON technicians.id = requests.technician_id
              LEFT JOIN users AS technician_users ON technician_users.id = technicians.user_id
              WHERE ' . implode(' AND ', $conditions) . '
@@ -477,7 +554,8 @@ class AdminRequestModel
         $this->conn->beginTransaction();
         try {
             $requestStatement = $this->conn->prepare(
-                'SELECT requests.status, requests.technician_id, services.est_minutes
+                'SELECT requests.status, requests.source, requests.technician_id,
+                        requests.travel_fee_status, services.est_minutes
                  FROM requests INNER JOIN services ON services.id = requests.service_id
                  WHERE requests.id = :id FOR UPDATE'
             );
@@ -490,6 +568,15 @@ class AdminRequestModel
             if (in_array($request['status'], ['completed', 'cancelled'], true)) {
                 $this->conn->rollBack();
                 return 'closed';
+            }
+            if ($request['source'] === 'phone' && $request['status'] === 'awaiting_customer') {
+                $this->conn->rollBack();
+                return 'awaiting_customer';
+            }
+            if ($request['source'] === 'phone'
+                && in_array($request['travel_fee_status'], ['tracking', 'awaiting_customer', 'accepted'], true)) {
+                $this->conn->rollBack();
+                return 'travel_active';
             }
 
             $technician = $this->conn->prepare(
@@ -549,9 +636,19 @@ class AdminRequestModel
             ]);
 
             $newStatus = $request['status'] === 'pending' ? 'received' : $request['status'];
-            $update = $this->conn->prepare(
-                'UPDATE requests SET technician_id = :technician_id, status = :status WHERE id = :id'
-            );
+            $oldTechnicianId = (int) ($request['technician_id'] ?? 0);
+            $technicianChanged = $oldTechnicianId !== (int) $technicianId;
+            $updateSql = 'UPDATE requests SET technician_id = :technician_id, status = :status';
+            if ($request['source'] === 'phone' && $technicianChanged) {
+                $updateSql .= ',
+                    location_url = NULL, location_updated_at = NULL,
+                    customer_location_lat = NULL, customer_location_lng = NULL,
+                    customer_location_accuracy = NULL, customer_location_shared_at = NULL,
+                    technician_location_shared_at = NULL, travel_start_lat = NULL,
+                    travel_start_lng = NULL, travel_last_lat = NULL,
+                    travel_last_lng = NULL, travel_last_point_at = NULL';
+            }
+            $update = $this->conn->prepare($updateSql . ' WHERE id = :id');
             $update->execute([
                 ':technician_id' => (int) $technicianId,
                 ':status' => $newStatus,
@@ -567,7 +664,6 @@ class AdminRequestModel
                 ':note' => 'Đã phân công kỹ thuật viên: ' . $technicianData['full_name'],
                 ':changed_by' => (int) $adminId,
             ]);
-            $oldTechnicianId = (int) ($request['technician_id'] ?? 0);
             if ($oldTechnicianId > 0 && $oldTechnicianId !== (int) $technicianId) {
                 $this->syncTechnicianStatus($oldTechnicianId);
             }
@@ -599,7 +695,16 @@ class AdminRequestModel
                 $this->conn->rollBack();
                 return 'closed';
             }
-            $update = $this->conn->prepare("UPDATE requests SET status = 'cancelled' WHERE id = :id");
+            $update = $this->conn->prepare(
+                "UPDATE requests
+                 SET status = 'cancelled', location_url = NULL, location_updated_at = NULL,
+                     customer_location_lat = NULL, customer_location_lng = NULL,
+                     customer_location_accuracy = NULL, customer_location_shared_at = NULL,
+                     technician_location_shared_at = NULL, travel_start_lat = NULL,
+                     travel_start_lng = NULL, travel_last_lat = NULL,
+                     travel_last_lng = NULL, travel_last_point_at = NULL
+                 WHERE id = :id"
+            );
             $update->execute([':id' => (int) $requestId]);
             $schedule = $this->conn->prepare('DELETE FROM schedules WHERE request_id = :request_id');
             $schedule->execute([':request_id' => (int) $requestId]);

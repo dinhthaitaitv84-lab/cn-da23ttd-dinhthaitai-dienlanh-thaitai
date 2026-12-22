@@ -94,6 +94,9 @@ if (!is_file($controllerFile)) {
 require_once $controllerFile;
 $controller = new $controllerName();
 $action = $segments[1] ?? 'index';
+if ($controllerName === 'TrackController' && $action === 'view') {
+    $action = 'show';
+}
 if (!method_exists($controller, $action)) {
     http_response_code(404);
     (new Controller())->view('errors/404', ['title' => 'Không tìm thấy trang']);
@@ -111,17 +114,27 @@ if (!$reflection->isPublic()
 
 $requestMethod = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
 $routePath = implode('/', $segments);
-$readOnlyPostRoutes = ['support/messages', 'support/inboxdata'];
+$readOnlyPostRoutes = [
+    'support/messages',
+    'support/inboxdata',
+    'technicianwork/recordphonetravelpoint',
+];
 $routeKey = strtolower($segments[0] . '/' . $action);
 $isWriteRequest = in_array($requestMethod, ['POST', 'PUT', 'PATCH', 'DELETE'], true)
     && !($requestMethod === 'POST' && in_array($routeKey, $readOnlyPostRoutes, true));
 $shouldLogActivity = $isWriteRequest
     || ($segments[0] === 'auth' && $action === 'logout');
 if ($shouldLogActivity) {
+    $decisionValue = $_POST['decision'] ?? '';
+    $activityDecision = is_string($decisionValue) ? $decisionValue : '';
+    $responseTypeValue = $_POST['response_type'] ?? '';
+    if ($responseTypeValue === 'travel_fee' && in_array($activityDecision, ['accept', 'decline'], true)) {
+        $activityDecision = 'travel_fee_' . $activityDecision;
+    }
     $initialActor = isset($_SESSION['user']) && is_array($_SESSION['user'])
         ? $_SESSION['user']
         : [];
-    register_shutdown_function(function () use ($segments, $action, $routePath, $requestMethod, $initialActor) {
+    register_shutdown_function(function () use ($segments, $action, $routePath, $requestMethod, $initialActor, $activityDecision) {
         $actor = $initialActor;
         if ($segments[0] === 'auth' && $action === 'login'
             && isset($_SESSION['user']) && is_array($_SESSION['user'])) {
@@ -133,9 +146,17 @@ if ($shouldLogActivity) {
         if (!in_array($actorRole, ['admin', 'technician', 'customer'], true)) {
             $actorRole = 'guest';
         }
+        $isGuestTrackResponse = strtolower($segments[0]) === 'track' && strtolower($action) === 'respond';
+        if ($isGuestTrackResponse) {
+            $actorId = 0;
+            $actorRole = 'guest';
+        }
         $actorName = trim((string) ($actor['full_name'] ?? ''));
         if ($actorName === '') {
             $actorName = $actorRole === 'guest' ? 'Khách chưa đăng nhập' : 'Tài khoản';
+        }
+        if ($isGuestTrackResponse) {
+            $actorName = 'Khách vãng lai';
         }
         $responseCode = http_response_code();
 
@@ -149,7 +170,8 @@ if ($shouldLogActivity) {
                 $action,
                 $routePath,
                 $requestMethod,
-                is_int($responseCode) ? $responseCode : 200
+                is_int($responseCode) ? $responseCode : 200,
+                $activityDecision
             );
         } catch (Throwable $exception) {
             app_log('Activity log recording failed: ' . $exception->getMessage());

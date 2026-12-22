@@ -45,11 +45,6 @@
                 <input id="email" name="email" type="email" autocomplete="email" maxlength="191" placeholder="Nhập địa chỉ email" required>
             </div>
             <div class="form-group">
-                <label for="address">Địa chỉ</label>
-                <textarea id="address" name="address" autocomplete="street-address" maxlength="500" rows="3" placeholder="Nhập địa chỉ của bạn" required></textarea>
-                <small>Ghi rõ tỉnh: <?= htmlspecialchars(str_replace(' và ', ' hoặc ', SERVICE_AREA_TEXT), ENT_QUOTES, 'UTF-8') ?>.</small>
-            </div>
-            <div class="form-group">
                 <label for="password">Mật khẩu</label>
                 <input id="password" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="255" placeholder="Tạo mật khẩu" required>
             </div>

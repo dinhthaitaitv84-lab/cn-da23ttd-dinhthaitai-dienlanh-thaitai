@@ -55,6 +55,7 @@
                 <h2>Liên kết nhanh</h2>
                 <p><a href="<?= htmlspecialchars(url('/home'), ENT_QUOTES, 'UTF-8') ?>">Trang chủ</a></p>
                 <p><a href="<?= htmlspecialchars(url('/service'), ENT_QUOTES, 'UTF-8') ?>">Tất cả dịch vụ</a></p>
+                <p><a href="<?= htmlspecialchars(url('/track/lookup'), ENT_QUOTES, 'UTF-8') ?>">Tra cứu đơn</a></p>
                 <?php if ($headerIsCustomer): ?>
                     <p><a href="<?= htmlspecialchars(url('/request/mine'), ENT_QUOTES, 'UTF-8') ?>">Yêu cầu của tôi</a></p>
                     <p><a href="<?= htmlspecialchars(url('/device/index'), ENT_QUOTES, 'UTF-8') ?>">Thiết bị</a></p>

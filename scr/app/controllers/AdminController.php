@@ -26,7 +26,10 @@ class AdminController extends Controller
         $statement = $connection->prepare(
             "SELECT COUNT(*) AS total,
                 SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) AS pending,
-                SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) AS completed
+                SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) AS completed,
+                SUM(CASE WHEN source = 'phone' AND technician_id IS NULL
+                    AND status NOT IN ('pending', 'completed', 'cancelled')
+                    THEN 1 ELSE 0 END) AS unassigned_phone
              FROM requests"
         );
         $statement->execute();
@@ -35,6 +38,7 @@ class AdminController extends Controller
             'requests' => (int) ($requests['total'] ?? 0),
             'pending' => (int) ($requests['pending'] ?? 0),
             'completed' => (int) ($requests['completed'] ?? 0),
+            'unassigned_phone' => (int) ($requests['unassigned_phone'] ?? 0),
         ];
 
         $statement = $connection->prepare("SELECT COUNT(*) FROM users WHERE role = 'customer'");
@@ -58,6 +62,7 @@ class AdminController extends Controller
         $this->authorize();
         $statuses = [
             'pending' => 'Chờ tiếp nhận',
+            'awaiting_customer' => 'Chờ khách xác nhận',
             'received' => 'Đã tiếp nhận',
             'checking' => 'Đang kiểm tra',
             'waiting_parts' => 'Chờ linh kiện',
@@ -93,6 +98,118 @@ class AdminController extends Controller
         ] + $pagination);
     }
 
+    public function phoneOrders()
+    {
+        $this->authorize();
+        $statuses = [
+            'awaiting_customer' => 'Chờ khách xác nhận',
+            'pending' => 'Chờ tiếp nhận',
+            'received' => 'Đã tiếp nhận',
+            'checking' => 'Đang kiểm tra',
+            'waiting_parts' => 'Chờ linh kiện',
+            'repairing' => 'Đang sửa chữa',
+            'quoted' => 'Đã báo giá',
+            'completed' => 'Hoàn thành',
+            'cancelled' => 'Đã hủy',
+        ];
+        $filters = [
+            'search' => $this->queryString('search', 100),
+            'status' => $this->queryString('status', 30),
+        ];
+        if (!array_key_exists($filters['status'], $statuses)) {
+            $filters['status'] = '';
+        }
+        $model = $this->model('AdminRequestModel');
+        $pagination = $this->paginationData($model->countPhoneOrders($filters));
+        $this->view('admin/requests/phone-index', [
+            'title' => 'Đơn qua hotline',
+            'requests' => $model->getPhoneOrders($filters, $pagination['perPage'], $pagination['offset']),
+            'filters' => $filters,
+            'statuses' => $statuses,
+        ] + $pagination);
+    }
+
+    public function createPhoneOrder()
+    {
+        $this->authorize();
+        $formData = [
+            'guest_name' => '',
+            'guest_phone' => '',
+            'category_id' => '',
+            'service_id' => '',
+            'description' => '',
+            'address' => '',
+            'preferred_time' => '',
+            'privacy_notice' => '',
+        ];
+        $error = '';
+        $serviceModel = $this->model('ServiceModel');
+        $services = $serviceModel->getPublicList();
+        $categories = $this->model('CategoryModel')->getActive();
+
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $this->verifyPost();
+            foreach ($formData as $field => $default) {
+                $value = $_POST[$field] ?? $default;
+                $formData[$field] = is_string($value) ? trim($value) : '';
+            }
+            $serviceId = filter_var($formData['service_id'], FILTER_VALIDATE_INT);
+            $categoryId = filter_var($formData['category_id'], FILTER_VALIDATE_INT);
+            $phone = preg_replace('/\s+/', '', $formData['guest_phone']);
+            if (strncmp($phone, '+84', 3) === 0) {
+                $phone = '0' . substr($phone, 3);
+            }
+            $validPhone = preg_match('/^(?:0[35789]\d{8}|02\d{8,9})$/', $phone) === 1;
+            $preferredTime = DateTime::createFromFormat('Y-m-d\TH:i', $formData['preferred_time']);
+            $dateErrors = DateTime::getLastErrors();
+            $validTime = $preferredTime
+                && ($dateErrors === false || ($dateErrors['warning_count'] === 0 && $dateErrors['error_count'] === 0))
+                && $preferredTime->format('Y-m-d\TH:i') === $formData['preferred_time']
+                && $formData['preferred_time'] >= date('Y-m-d\TH:i');
+            $selectedService = $serviceId !== false && $serviceId > 0
+                ? $serviceModel->findActive($serviceId)
+                : false;
+            if ($serviceId === false || $serviceId < 1
+                || $categoryId === false || $categoryId < 1
+                || !$selectedService || (int) $selectedService['category_id'] !== (int) $categoryId
+                || !$validPhone || !$validTime
+                || $formData['privacy_notice'] !== '1'
+                || $formData['guest_name'] === '' || mb_strlen($formData['guest_name']) > 150
+                || strlen($phone) > 30
+                || strlen($formData['description']) > 65535
+                || $formData['address'] === '' || mb_strlen($formData['address']) > 500) {
+                $error = 'Vui lòng kiểm tra thông tin khách hàng, dịch vụ, địa chỉ, thời gian hẹn và xác nhận đã thông báo khách.';
+            } else {
+                try {
+                    $created = $this->model('RequestModel')->createPhoneOrder([
+                        'guest_name' => $formData['guest_name'],
+                        'guest_phone' => $phone,
+                        'privacy_notice' => $formData['privacy_notice'],
+                        'service_id' => $serviceId,
+                        'title' => $selectedService['name'],
+                        'description' => $formData['description'],
+                        'address' => $formData['address'],
+                        'preferred_time' => $preferredTime->format('Y-m-d H:i:s'),
+                    ], (int) $_SESSION['user']['id']);
+                    $_SESSION['new_phone_tracking_urls'][(int) $created['id']]
+                        = preg_replace('/^http:/i', 'https:', url('/track/view/' . $created['token']));
+                    $this->setFlash('success', 'Đã tạo đơn hotline. Gửi liên kết theo dõi cho khách hàng.');
+                    $this->redirect(url('/admin/requestDetail/' . (int) $created['id']));
+                } catch (InvalidArgumentException $exception) {
+                    $error = $exception->getMessage();
+                }
+            }
+        }
+
+        $this->view('admin/requests/phone-order', [
+            'title' => 'Tạo đơn qua hotline',
+            'services' => $services,
+            'categories' => $categories,
+            'formData' => $formData,
+            'error' => $error,
+        ]);
+    }
+
     public function requestDetail($id = 0)
     {
         $this->authorize();
@@ -103,21 +220,66 @@ class AdminController extends Controller
             $this->redirect(url('/admin/requests'));
         }
         $preferred = strtotime($request['preferred_time']);
+        $trackingUrl = $_SESSION['new_phone_tracking_urls'][(int) $id] ?? '';
+        unset($_SESSION['new_phone_tracking_urls'][(int) $id]);
         $this->view('admin/requests/detail', [
             'title' => 'Yêu cầu ' . $request['code'],
             'request' => $request,
+            'trackingUrl' => is_string($trackingUrl) ? $trackingUrl : '',
             'technicians' => $this->model('TechnicianModel')->getAssignable(),
             'technicianSuggestions' => $model->suggestTechnicians((int) $id),
             'defaultStart' => date('Y-m-d\TH:i', $preferred),
             'defaultEnd' => date('Y-m-d\TH:i', $preferred + ((int) $request['est_minutes'] * 60)),
             'statusLabels' => [
-                'pending' => 'Chờ tiếp nhận', 'received' => 'Đã tiếp nhận',
+                'pending' => 'Chờ tiếp nhận', 'awaiting_customer' => 'Chờ khách xác nhận',
+                'received' => 'Đã tiếp nhận',
                 'checking' => 'Đang kiểm tra', 'waiting_parts' => 'Chờ linh kiện',
                 'repairing' => 'Đang sửa chữa', 'quoted' => 'Đã báo giá',
                 'completed' => 'Hoàn thành', 'cancelled' => 'Đã hủy',
             ],
             'priorityLabels' => ['low' => 'Thấp', 'normal' => 'Bình thường', 'high' => 'Cao', 'urgent' => 'Khẩn cấp'],
         ]);
+    }
+
+    public function regeneratePhoneTrackingToken($id = 0)
+    {
+        $this->authorize();
+        $this->verifyPost();
+        $token = $this->model('RequestModel')->regenerateTrackingToken(
+            (int) $id,
+            (int) $_SESSION['user']['id']
+        );
+        if ($token === false) {
+            $this->setFlash('error', 'Chỉ có thể cấp lại liên kết khi đơn hotline đang chờ khách xác nhận.');
+        } else {
+            $_SESSION['new_phone_tracking_urls'][(int) $id]
+                = preg_replace('/^http:/i', 'https:', url('/track/view/' . $token));
+            $this->setFlash('success', 'Đã cấp liên kết theo dõi mới; liên kết cũ đã bị vô hiệu.');
+        }
+        $this->redirect(url('/admin/requestDetail/' . (int) $id));
+    }
+
+    public function respondPhoneOrder($id = 0)
+    {
+        $this->authorize();
+        $this->verifyPost();
+        $decision = $_POST['decision'] ?? '';
+        $result = $this->model('RequestModel')->customerRespond(
+            (int) $id,
+            is_string($decision) ? $decision : '',
+            'staff',
+            (int) $_SESSION['user']['id']
+        );
+        $messages = [
+            'accepted' => ['success', 'Đã xác nhận đơn thay khách và tiếp tục xử lý.'],
+            'declined' => ['success', 'Đã ghi nhận khách từ chối hóa đơn.'],
+            'invalid_status' => ['error', 'Đơn không còn chờ khách xác nhận.'],
+            'missing' => ['error', 'Không tìm thấy đơn hotline.'],
+            'invalid' => ['error', 'Lựa chọn xác nhận không hợp lệ.'],
+        ];
+        $message = $messages[$result] ?? ['error', 'Không thể cập nhật xác nhận đơn hotline.'];
+        $this->setFlash($message[0], $message[1]);
+        $this->redirect(url('/admin/requestDetail/' . (int) $id));
     }
 
     public function reviews()
@@ -200,6 +362,8 @@ class AdminController extends Controller
             'technician' => ['error', 'Kỹ thuật viên không khả dụng hoặc tài khoản đã bị khóa.'],
             'time' => ['error', 'Khung giờ phân công không hợp lệ.'],
             'closed' => ['error', 'Không thể phân công yêu cầu đã hoàn thành hoặc đã hủy.'],
+            'awaiting_customer' => ['error', 'Chỉ phân công sau khi khách xác nhận hóa đơn.'],
+            'travel_active' => ['error', 'Không thể đổi kỹ thuật viên khi hành trình hoặc phụ phí đang được xử lý.'],
             'missing' => ['error', 'Không tìm thấy yêu cầu.'],
         ];
         $message = $messages[$result] ?? ['error', 'Không thể phân công yêu cầu.'];

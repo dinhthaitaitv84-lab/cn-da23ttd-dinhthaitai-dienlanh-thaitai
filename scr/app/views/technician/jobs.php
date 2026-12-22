@@ -32,12 +32,13 @@
     <?php if (!empty($jobs)): ?>
         <div class="table-wrap">
             <table class="technician-job-table">
-                <thead><tr><th>Mã</th><th>Tiêu đề</th><th>Dịch vụ</th><th>Trạng thái</th><th>Ưu tiên</th><th>Thời gian hẹn</th><th></th></tr></thead>
+                <thead><tr><th>Mã</th><th>Tiêu đề</th><th>Khách hàng</th><th>Dịch vụ</th><th>Trạng thái</th><th>Ưu tiên</th><th>Thời gian hẹn</th><th></th></tr></thead>
                 <tbody>
                 <?php foreach ($jobs as $job): ?>
                     <tr>
-                        <td data-label="Mã"><strong><?= htmlspecialchars($job['code'], ENT_QUOTES, 'UTF-8') ?></strong></td>
+                        <td data-label="Mã"><strong><?= htmlspecialchars($job['code'], ENT_QUOTES, 'UTF-8') ?></strong><?php if (($job['source'] ?? 'web') === 'phone'): ?><br><span class="badge badge-success">Hotline</span><?php endif; ?></td>
                         <td data-label="Tiêu đề"><?= htmlspecialchars($job['title'], ENT_QUOTES, 'UTF-8') ?></td>
+                        <td data-label="Khách hàng"><?= ($job['source'] ?? 'web') === 'phone' ? htmlspecialchars($job['customer_name'] ?? '', ENT_QUOTES, 'UTF-8') : '' ?></td>
                         <td data-label="Dịch vụ"><?= htmlspecialchars($job['service_name'], ENT_QUOTES, 'UTF-8') ?></td>
                         <td data-label="Trạng thái"><span class="badge badge-status badge-<?= htmlspecialchars($job['status'], ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($statuses[$job['status']] ?? $job['status'], ENT_QUOTES, 'UTF-8') ?></span></td>
                         <td data-label="Ưu tiên"><span class="badge badge-priority badge-priority-<?= htmlspecialchars($job['priority'], ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars(['low' => 'Thấp', 'normal' => 'Bình thường', 'high' => 'Cao', 'urgent' => 'Khẩn cấp'][$job['priority']] ?? $job['priority'], ENT_QUOTES, 'UTF-8') ?></span></td>

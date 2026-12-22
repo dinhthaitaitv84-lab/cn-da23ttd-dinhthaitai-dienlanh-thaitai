@@ -11,7 +11,7 @@ class ActivityLogModel
         $this->conn = $database->getConnection();
     }
 
-    public function record($actorId, $actorName, $actorRole, $controller, $action, $route, $method, $responseCode)
+    public function record($actorId, $actorName, $actorRole, $controller, $action, $route, $method, $responseCode, $decision = '')
     {
         $statement = $this->conn->prepare(
             'INSERT INTO activity_logs
@@ -23,7 +23,7 @@ class ActivityLogModel
             ':actor_user_id' => $actorId,
             ':actor_name' => mb_substr($actorName, 0, 150, 'UTF-8'),
             ':actor_role' => $actorRole,
-            ':event_label' => $this->eventLabel($controller, $action),
+            ':event_label' => $this->eventLabel($controller, $action, $decision),
             ':route_path' => mb_substr('/' . ltrim($route, '/'), 0, 255, 'UTF-8'),
             ':http_method' => mb_substr($method, 0, 10, 'UTF-8'),
             ':response_code' => max(100, min(599, (int) $responseCode)),
@@ -90,21 +90,41 @@ class ActivityLogModel
         return [implode(' AND ', $conditions), $parameters];
     }
 
-    private function eventLabel($controller, $action)
+    private function eventLabel($controller, $action, $decision = '')
     {
         $route = strtolower($controller . '/' . $action);
+        if ($route === 'track/respond') {
+            if ($decision === 'travel_fee_accept') {
+                return 'Khách đồng ý phụ phí đi lại qua liên kết';
+            }
+            if ($decision === 'travel_fee_decline') {
+                return 'Khách từ chối phụ phí đi lại qua liên kết';
+            }
+            if (in_array($decision, ['accept', 'decline'], true)) {
+                return $decision === 'accept'
+                    ? 'Khách đồng ý hóa đơn qua liên kết'
+                    : 'Khách từ chối hóa đơn qua liên kết';
+            }
+        }
         $labels = [
             'auth/login' => 'Đăng nhập',
             'auth/logout' => 'Đăng xuất',
             'auth/register' => 'Đăng ký tài khoản',
-            'auth/verify' => 'Xác minh tài khoản',
-            'auth/resend' => 'Gửi lại mã xác minh',
             'request/store' => 'Tạo yêu cầu sửa chữa',
             'request/acceptquote' => 'Chấp nhận báo giá',
             'request/rejectquote' => 'Từ chối báo giá',
             'request/review' => 'Gửi đánh giá',
             'request/confirmcompletion' => 'Xác nhận hoàn thành',
             'request/cancel' => 'Hủy yêu cầu sửa chữa',
+            'track/show' => 'Xem theo dõi đơn hotline',
+            'track/respond' => 'Khách phản hồi hóa đơn hotline',
+            'track/review' => 'Khách đánh giá đơn hotline',
+            'track/status' => 'Kiểm tra trạng thái đơn hotline',
+            'track/lookup' => 'Tra cứu đơn hàng',
+            'admin/phoneorders' => 'Xem đơn qua hotline',
+            'admin/createphoneorder' => 'Nhân viên tạo đơn hotline',
+            'admin/regeneratephonetrackingtoken' => 'Nhân viên tạo lại liên kết hotline',
+            'admin/respondphoneorder' => 'Nhân viên xác nhận thay khách qua điện thoại',
             'device/store' => 'Thêm thiết bị',
             'device/update' => 'Cập nhật thiết bị',
             'device/delete' => 'Xóa thiết bị',
@@ -137,6 +157,11 @@ class ActivityLogModel
             'part/stock' => 'Cập nhật tồn kho linh kiện',
             'part/delete' => 'Xóa linh kiện',
             'technicianwork/updatestatus' => 'Cập nhật trạng thái công việc',
+            'technicianwork/acceptphonejob' => 'Kỹ thuật viên nhận việc hotline',
+            'technicianwork/startphonetravel' => 'Kỹ thuật viên bắt đầu ghi nhận quãng đường hotline',
+            'technicianwork/arrivephonetravel' => 'Kỹ thuật viên kết thúc ghi nhận quãng đường hotline',
+            'technicianwork/updatelocationlink' => 'Kỹ thuật viên cập nhật vị trí hotline',
+            'technicianwork/completephonejob' => 'Kỹ thuật viên hoàn thành đơn hotline',
             'technicianwork/savereport' => 'Lưu biên bản sửa chữa',
             'technicianwork/createquote' => 'Tạo báo giá',
             'technicianwork/collectpayment' => 'Ghi nhận thanh toán',
@@ -158,6 +183,7 @@ class ActivityLogModel
             'profile' => 'Hồ sơ cá nhân',
             'request' => 'Yêu cầu sửa chữa',
             'support' => 'Hỗ trợ',
+            'track' => 'Theo dõi đơn hàng',
             'technician' => 'Kỹ thuật viên',
             'technicianwork' => 'Công việc kỹ thuật viên',
         ];

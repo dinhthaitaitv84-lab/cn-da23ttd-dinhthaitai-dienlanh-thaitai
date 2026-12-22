@@ -29,7 +29,7 @@ foreach ($schedules as $schedule) {
         </form>
     </div>
 
-    <?php $scheduleStatusLabels = ['pending' => 'Chờ tiếp nhận', 'received' => 'Đã tiếp nhận', 'checking' => 'Đang kiểm tra', 'waiting_parts' => 'Chờ linh kiện', 'repairing' => 'Đang sửa chữa', 'quoted' => 'Đã báo giá', 'completed' => 'Hoàn thành', 'cancelled' => 'Đã hủy']; ?>
+    <?php $scheduleStatusLabels = ['pending' => 'Chờ tiếp nhận', 'awaiting_customer' => 'Chờ khách xác nhận', 'received' => 'Đã tiếp nhận', 'checking' => 'Đang kiểm tra', 'waiting_parts' => 'Chờ linh kiện', 'repairing' => 'Đang sửa chữa', 'quoted' => 'Đã báo giá', 'completed' => 'Hoàn thành', 'cancelled' => 'Đã hủy']; ?>
     <?php foreach ($days as $day => $daySchedules): ?>
         <section class="schedule-day<?= $day === date('Y-m-d') ? ' is-today' : '' ?>">
             <div class="admin-schedule-day-heading">

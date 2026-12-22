@@ -267,6 +267,11 @@ button,
     transition: background-color .15s ease, border-color .15s ease, transform .15s ease;
 }
 
+button[hidden],
+a[hidden] {
+    display: none !important;
+}
+
 button:hover,
 .button:hover {
     background: var(--primary-dark);
@@ -10418,6 +10423,10 @@ button:active,
     font: inherit;
 }
 
+.admin-main .search-input input:not([type="checkbox"]):not([type="radio"]) {
+    padding-left: 38px;
+}
+
 .admin-main textarea {
     min-height: 100px;
 }
@@ -11577,40 +11586,6 @@ button:active,
     .admin-user-dropdown {
         width: min(232px, calc(100vw - 24px));
     }
-}
-
-.auth-verification-countdown {
-    margin: 20px 0 0;
-    padding: 11px 14px;
-    border-radius: var(--radius-sm);
-    background: var(--primary-soft);
-    color: var(--primary-dark);
-    font-size: 14px;
-}
-
-.auth-verification-countdown strong {
-    font-variant-numeric: tabular-nums;
-}
-
-.auth-layout .auth-card .auth-verification-code {
-    text-align: center;
-    font-size: 24px;
-    font-weight: 700;
-    letter-spacing: .35em;
-}
-
-.auth-layout .auth-card .auth-resend-form {
-    margin-top: 12px;
-}
-
-.auth-layout .auth-card .auth-resend-form button {
-    border-color: var(--primary);
-    background: var(--surface);
-    color: var(--primary);
-}
-
-.auth-layout .auth-card .auth-resend-form button:hover {
-    background: var(--primary-soft);
 }
 
 .admin-sidebar {
@@ -15187,7 +15162,7 @@ body:not(.admin-layout) .reveal-delay-3 {
         right: 0;
         z-index: 91;
         display: flex;
-        width: min(390px, 88vw);
+        width: min(390px, calc(100% - 32px));
         height: 100vh;
         height: 100dvh;
         padding: 84px 20px 24px;
@@ -15353,9 +15328,12 @@ body:not(.admin-layout) .reveal-delay-3 {
         order: 3;
         display: inline-flex;
         width: 40px;
+        min-width: 40px;
         height: 40px;
+        min-height: 40px;
         margin-left: 0;
         padding: 0;
+        flex: 0 0 40px;
         align-items: center;
         justify-content: center;
         border: 1px solid var(--border);
@@ -15437,7 +15415,7 @@ body:not(.admin-layout) .reveal-delay-3 {
         right: 0;
         z-index: 91;
         display: flex;
-        width: min(390px, 88vw);
+        width: min(390px, calc(100% - 32px));
         height: 100vh;
         height: 100dvh;
         padding: 78px 16px 20px;
@@ -18044,5 +18022,641 @@ body:not(.admin-layout) .header-search-form button svg {
 
     .admin-main .request-detail-processing .repair-report-section {
         grid-column: auto;
+    }
+}
+
+.track-page {
+    max-width: 880px;
+    margin: 32px auto 56px;
+    color: var(--text);
+}
+
+.track-heading {
+    margin-bottom: 20px;
+}
+
+.track-heading h1 {
+    margin: 4px 0 12px;
+}
+
+.track-eyebrow {
+    margin: 0;
+    color: var(--muted);
+    font-size: .9rem;
+    font-weight: 700;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+}
+
+.track-heading-meta,
+.track-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+}
+
+.track-layout,
+.track-main {
+    display: grid;
+    gap: 16px;
+}
+
+.track-card {
+    padding: 24px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    box-shadow: var(--shadow);
+}
+
+.track-card h2 {
+    margin: 0 0 16px;
+}
+
+.track-info-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+}
+
+.track-info-grid > div {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.track-info-grid strong {
+    color: var(--muted);
+    font-size: .9rem;
+}
+
+.track-info-grid span {
+    overflow-wrap: anywhere;
+}
+
+.track-technician-location {
+    align-self: flex-start;
+    margin-top: 6px;
+}
+
+.track-info-grid .track-description {
+    grid-column: 1 / -1;
+}
+
+.track-price,
+.track-invoice h2 {
+    color: var(--primary);
+    font-size: 1.35rem;
+    font-weight: 800;
+}
+
+.track-deadline,
+.track-readonly-note {
+    margin: 18px 0 12px;
+    color: var(--muted);
+}
+
+.track-actions {
+    margin-top: 16px;
+}
+
+.track-actions form {
+    margin: 0;
+}
+
+.track-completed-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 16px;
+    padding: 6px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    box-shadow: var(--shadow);
+}
+
+.track-completed-tabs button {
+    min-height: 42px;
+    padding: 9px 16px;
+    border: 1px solid transparent;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+    font: inherit;
+    font-weight: 650;
+}
+
+.track-completed-tabs button:hover,
+.track-completed-tabs button:focus-visible {
+    border-color: var(--border);
+    color: var(--primary);
+    outline: none;
+}
+
+.track-completed-tabs button[aria-selected="true"] {
+    background: var(--primary);
+    color: var(--surface);
+}
+
+.track-quote-card {
+    border-top: 4px solid var(--primary);
+}
+
+.track-quote-card .track-info-grid {
+    gap: 14px;
+}
+
+.track-quote-card .track-info-grid > div:not(.track-description) {
+    padding: 12px 14px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--bg);
+}
+
+.track-quote-card .track-info-grid > div.track-price-field {
+    border-color: var(--primary-soft);
+    border-left: 3px solid var(--primary);
+    background: var(--primary-soft);
+}
+
+.track-quote-card .track-price {
+    margin-top: 2px;
+    font-size: 1.5rem;
+}
+
+.track-quote-card .track-description {
+    padding-top: 2px;
+    line-height: 1.6;
+}
+
+.track-quote-card .track-deadline {
+    margin: 18px 0 0;
+    padding: 11px 14px;
+    border-radius: 8px;
+    background: var(--primary-soft);
+    color: var(--primary-dark);
+}
+
+.track-quote-card .track-actions {
+    margin-top: 14px;
+}
+
+.track-quote-card .track-actions .button {
+    min-width: 124px;
+    min-height: 44px;
+    font-weight: 700;
+}
+
+.track-travel-free {
+    padding: 18px 22px;
+    border-left: 4px solid var(--accent);
+}
+
+.track-travel-free h2 {
+    margin-bottom: 6px;
+    font-size: 1.2rem;
+}
+
+.track-travel-free p {
+    margin: 0;
+    color: var(--muted);
+    line-height: 1.6;
+}
+
+.track-alert {
+    margin-bottom: 16px;
+    padding: 14px 16px;
+    border: 1px solid #e8c982;
+    border-radius: var(--radius);
+    background: #fff8e6;
+}
+
+.track-cancelled {
+    border-left: 4px solid var(--accent);
+}
+
+.track-timeline {
+    display: grid;
+    gap: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.track-timeline li {
+    position: relative;
+    display: grid;
+    grid-template-columns: 18px minmax(0, 1fr);
+    gap: 10px;
+    padding-bottom: 18px;
+}
+
+.track-timeline li:not(:last-child)::before {
+    position: absolute;
+    top: 14px;
+    bottom: 0;
+    left: 6px;
+    width: 2px;
+    background: var(--border);
+    content: "";
+}
+
+.track-timeline-dot {
+    z-index: 1;
+    width: 14px;
+    height: 14px;
+    margin-top: 2px;
+    border: 3px solid var(--primary);
+    border-radius: 50%;
+    background: var(--surface);
+}
+
+.track-timeline p {
+    margin: 5px 0;
+}
+
+.track-timeline time {
+    color: var(--muted);
+    font-size: .88rem;
+}
+
+.track-history {
+    overflow: hidden;
+    padding: 0;
+}
+
+.track-history-summary {
+    display: flex;
+    min-height: 60px;
+    align-items: center;
+    gap: 12px;
+    padding: 16px 24px;
+    color: var(--text);
+    cursor: pointer;
+    font-size: 1.2rem;
+    font-weight: 750;
+    list-style: none;
+}
+
+.track-history-summary::-webkit-details-marker {
+    display: none;
+}
+
+.track-history-summary::after {
+    margin-left: auto;
+    color: var(--primary);
+    content: "+";
+    font-size: 1.4rem;
+    line-height: 1;
+}
+
+.track-history[open] .track-history-summary::after {
+    content: "−";
+}
+
+.track-history-count {
+    color: var(--muted);
+    font-size: .85rem;
+    font-weight: 600;
+}
+
+.track-history .track-timeline {
+    padding: 0 24px 10px;
+}
+
+.track-history > p {
+    margin: 0;
+    padding: 0 24px 20px;
+    color: var(--muted);
+}
+
+.track-thank-you {
+    margin: 20px 0;
+    font-weight: 600;
+}
+
+.track-review-stars {
+    color: var(--accent);
+    font-size: 1.4rem;
+}
+
+.track-poll-message {
+    min-height: 1.25em;
+    color: var(--muted);
+    text-align: center;
+}
+
+.track-lookup-card,
+.track-not-found {
+    max-width: 560px;
+    margin-right: auto;
+    margin-left: auto;
+}
+
+.phone-order-consent {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin: 18px 0;
+}
+
+.phone-order-consent input {
+    width: auto;
+    margin-top: 4px;
+}
+
+.phone-order-share-status {
+    min-height: 1.25em;
+    margin-bottom: 0;
+    color: var(--muted);
+}
+
+@media (max-width: 639px) {
+    .track-page {
+        margin-top: 20px;
+    }
+
+    .track-card {
+        padding: 18px;
+    }
+
+    .track-history {
+        padding: 0;
+    }
+
+    .track-history-summary {
+        padding: 15px 18px;
+    }
+
+    .track-history .track-timeline {
+        padding: 0 18px 8px;
+    }
+
+    .track-completed-tabs button {
+        flex: 1 1 calc(50% - 8px);
+        padding-right: 10px;
+        padding-left: 10px;
+    }
+
+    .track-info-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .track-info-grid .track-description {
+        grid-column: auto;
+    }
+
+    .track-actions > *,
+    .track-actions form,
+    .track-actions .button {
+        width: 100%;
+    }
+}
+
+@page {
+    size: A4;
+    margin: 16mm;
+}
+
+@media print {
+    body {
+        background: #fff !important;
+        color: #000 !important;
+        font: 11pt/1.45 Arial, sans-serif !important;
+    }
+
+    .site-navbar,
+    .site-footer,
+    .back-to-top,
+    .flash,
+    .track-print-button,
+    .track-poll-message,
+    .track-completed-tabs,
+    .track-page > .track-heading .track-eyebrow,
+    .track-page .track-card:not(.track-invoice) {
+        display: none !important;
+    }
+
+    .site-main,
+    .track-page,
+    .track-invoice {
+        width: 100% !important;
+        max-width: none !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        border: 0 !important;
+        box-shadow: none !important;
+    }
+
+    .track-invoice {
+        display: block !important;
+    }
+
+    .track-page [data-track-panel] {
+        display: none !important;
+    }
+
+    .track-page [data-track-panel="invoice"] {
+        display: block !important;
+    }
+
+    .track-info-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+.admin-main .phone-order-detail .request-detail-layout {
+    grid-template-columns: minmax(0, 1.65fr) minmax(300px, .85fr);
+}
+
+.admin-main .phone-order-detail .request-detail-primary,
+.admin-main .phone-order-detail .request-detail-sidebar,
+.admin-main .phone-order-detail .phone-order-share {
+    min-width: 0;
+}
+
+.admin-main .phone-order-detail .phone-order-link-box {
+    display: grid;
+    min-width: 0;
+    gap: 7px;
+    margin: 14px 0;
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--bg);
+}
+
+.admin-main .phone-order-detail .phone-order-link-box > span {
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 650;
+}
+
+.admin-main .phone-order-detail .phone-order-tracking-link {
+    display: block;
+    min-width: 0;
+    color: var(--primary);
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+}
+
+.admin-main .phone-order-detail .phone-order-share .track-actions {
+    gap: 8px;
+}
+
+.admin-main .phone-order-detail .request-detail-sidebar > .detail-section button {
+    width: 100%;
+}
+
+@media (max-width: 1050px) {
+    .admin-main .phone-order-detail .request-detail-layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .admin-main .phone-order-detail .request-detail-sidebar {
+        position: static;
+    }
+}
+
+.admin-main .technician-job-detail .request-detail-header {
+    gap: 12px 20px;
+}
+
+.admin-main .technician-job-detail .request-detail-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.admin-main .technician-job-detail .request-detail-meta time {
+    margin-left: auto;
+    color: var(--muted);
+}
+
+.admin-main .technician-job-detail .request-info-grid > div {
+    min-width: 0;
+    padding: 11px 13px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--bg);
+}
+
+.admin-main .technician-job-detail .request-info-grid > .request-address,
+.admin-main .technician-job-detail .request-info-grid > .request-description {
+    grid-column: 1 / -1;
+}
+
+.admin-main .technician-job-detail .request-info-grid strong {
+    display: block;
+    margin-bottom: 5px;
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.admin-main .technician-job-detail .request-info-grid span {
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+}
+
+.admin-main .technician-detail-actions .phone-location-card > p {
+    margin: 0;
+    color: var(--muted);
+    line-height: 1.6;
+}
+
+.admin-main .technician-detail-actions [data-phone-accept] > p {
+    margin: 0;
+    color: var(--muted);
+    line-height: 1.6;
+}
+
+.admin-main .technician-detail-actions .phone-location-card > a {
+    width: fit-content;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+}
+
+.admin-main .technician-detail-actions .phone-location-card button {
+    min-height: 46px;
+}
+
+@media (max-width: 639px) {
+    .admin-main .technician-job-detail .request-detail-meta time {
+        width: 100%;
+        margin-left: 0;
+    }
+}
+
+@media (max-width: 1023px) {
+    body:not(.admin-layout) .service-toolbar {
+        align-items: stretch;
+    }
+
+    body:not(.admin-layout) .category-pills,
+    body:not(.admin-layout) .service-search {
+        width: 100%;
+        flex: 0 0 auto;
+    }
+}
+
+@media (max-width: 639px) {
+    body:not(.admin-layout) .site-navbar .navbar.container {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-areas:
+            "brand toggle"
+            "search request";
+        gap: 8px;
+    }
+
+    body:not(.admin-layout) .site-navbar .brand {
+        grid-area: brand;
+        margin-right: 0;
+    }
+
+    body:not(.admin-layout) .site-navbar .nav-toggle {
+        grid-area: toggle;
+        justify-self: end;
+    }
+
+    body:not(.admin-layout) .site-navbar .header-search-form {
+        grid-area: search;
+        width: 100%;
+        margin-top: 0;
+        order: 0;
+        flex: initial;
+    }
+
+    body:not(.admin-layout) .site-navbar .header-request-cta {
+        grid-area: request;
+        min-height: 44px;
+        margin: 0;
+        padding: 8px 10px;
+        order: 0;
+        white-space: nowrap;
+    }
+}
+
+@media (max-width: 359px) {
+    body:not(.admin-layout) .site-navbar .navbar.container {
+        gap: 4px;
+    }
+
+    body:not(.admin-layout) .site-navbar .brand {
+        gap: 6px;
+    }
+
+    body:not(.admin-layout) .site-navbar .brand-copy strong {
+        font-size: 12px;
+    }
+
+    body:not(.admin-layout) .site-navbar .header-request-cta {
+        padding: 6px 8px;
+        font-size: 11px;
     }
 }

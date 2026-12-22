@@ -36,6 +36,7 @@ $routeAliases = [
     'admin/serviceEdit' => 'admin/services',
     'admin/requestCreate' => 'admin/requests',
     'admin/requestEdit' => 'admin/requests',
+    'admin/createPhoneOrder' => 'admin/phoneOrders',
     'part/create' => 'part/index',
     'part/edit' => 'part/index',
     'technician/create' => 'technician/index',
@@ -91,6 +92,7 @@ $sidebarGroups = $role === 'admin'
         ]],
         ['VẬN HÀNH', [
             ['Yêu cầu', '/admin/requests', 'request', $pendingRequestCount],
+            ['Đơn qua hotline', '/admin/phoneOrders', 'request'],
             ['Lịch kỹ thuật viên', '/admin/schedule', 'calendar'],
             ['Đánh giá', '/admin/reviews', 'star'],
             ['Hỗ trợ khách hàng', '/support/inbox', 'message'],

@@ -53,6 +53,7 @@
                 </div>
                 <div class="schedule-entry-details">
                     <strong><?= htmlspecialchars($event['code'] ?? 'Lịch cá nhân', ENT_QUOTES, 'UTF-8') ?></strong>
+                    <?php if (($event['source'] ?? 'web') === 'phone'): ?><span class="badge badge-success">Hotline</span><?php endif; ?>
                     <?php if (!empty($event['customer_name'])): ?><span><?= htmlspecialchars($event['customer_name'], ENT_QUOTES, 'UTF-8') ?></span><?php endif; ?>
                     <span><?= htmlspecialchars($event['title'] ?? ($event['note'] ?? ''), ENT_QUOTES, 'UTF-8') ?></span>
                     <?php if ($event['status']): ?><span class="badge badge-status badge-<?= htmlspecialchars($event['status'], ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($statusLabels[$event['status']] ?? $event['status'], ENT_QUOTES, 'UTF-8') ?></span><?php endif; ?>

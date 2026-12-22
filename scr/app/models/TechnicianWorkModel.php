@@ -70,8 +70,12 @@ class TechnicianWorkModel
     {
         $statement = $this->conn->prepare(
             'SELECT requests.id, requests.code, requests.title, requests.status, requests.priority,
-                    requests.preferred_time, requests.created_at, services.name AS service_name
-             FROM requests INNER JOIN services ON services.id = requests.service_id
+                    requests.source, requests.preferred_time, requests.created_at,
+                    services.name AS service_name,
+                    COALESCE(users.full_name, requests.guest_name) AS customer_name
+             FROM requests
+             INNER JOIN services ON services.id = requests.service_id
+             LEFT JOIN users ON users.id = requests.customer_id
              WHERE requests.technician_id = :technician_id
                AND requests.status IN (\'received\', \'checking\', \'waiting_parts\', \'repairing\', \'quoted\')
              ORDER BY FIELD(requests.priority, \'urgent\', \'high\', \'normal\', \'low\'),
@@ -86,8 +90,8 @@ class TechnicianWorkModel
     {
         $statement = $this->conn->prepare(
             "SELECT schedules.start_time, schedules.end_time, schedules.note,
-                    requests.id AS request_id, requests.code, requests.title, requests.status,
-                    users.full_name AS customer_name
+                    requests.id AS request_id, requests.code, requests.title, requests.status, requests.source,
+                    COALESCE(users.full_name, requests.guest_name) AS customer_name
              FROM schedules
              LEFT JOIN requests ON requests.id = schedules.request_id
              LEFT JOIN users ON users.id = requests.customer_id
@@ -136,8 +140,12 @@ class TechnicianWorkModel
     public function getJobs($technicianId, $status, $search, $limit, $offset)
     {
         $sql = 'SELECT requests.id, requests.code, requests.title, requests.status, requests.priority,
-                       requests.preferred_time, requests.created_at, services.name AS service_name
-                FROM requests INNER JOIN services ON services.id = requests.service_id
+                       requests.source, requests.preferred_time, requests.created_at,
+                       services.name AS service_name,
+                       COALESCE(users.full_name, requests.guest_name) AS customer_name
+                FROM requests
+                INNER JOIN services ON services.id = requests.service_id
+                LEFT JOIN users ON users.id = requests.customer_id
                 WHERE requests.technician_id = :technician_id';
         $parameters = [':technician_id' => (int) $technicianId];
         if ($status !== '') {
@@ -165,12 +173,20 @@ class TechnicianWorkModel
             'SELECT requests.id, requests.code, requests.title, requests.description, requests.address,
                     requests.preferred_time, requests.priority, requests.status, requests.created_at,
                    requests.payment_status, requests.payment_method, requests.paid_amount, requests.paid_at,
-                    requests.customer_id, services.name AS service_name,
-                    users.full_name AS customer_name, users.phone AS customer_phone,
+                    requests.customer_id, requests.guest_name, requests.guest_phone, requests.source,
+                    requests.quoted_amount, requests.tech_accepted_at, requests.location_url,
+                    requests.location_updated_at,
+                    requests.travel_fee_status, requests.travel_distance_km,
+                    requests.travel_fee_amount, requests.customer_location_lat,
+                    requests.customer_location_lng, requests.customer_location_accuracy,
+                    requests.customer_location_shared_at, requests.technician_location_shared_at,
+                    services.name AS service_name,
+                    COALESCE(users.full_name, requests.guest_name) AS customer_name,
+                    COALESCE(users.phone, requests.guest_phone) AS customer_phone,
                     devices.name AS device_name, devices.brand AS device_brand, devices.model AS device_model
              FROM requests
              INNER JOIN services ON services.id = requests.service_id
-             INNER JOIN users ON users.id = requests.customer_id
+             LEFT JOIN users ON users.id = requests.customer_id
              LEFT JOIN devices ON devices.id = requests.device_id
              WHERE requests.id = :id AND requests.technician_id = :technician_id LIMIT 1'
         );
@@ -321,6 +337,15 @@ class TechnicianWorkModel
 
     private function collectionAmount($requestId)
     {
+        $phoneOrder = $this->conn->prepare(
+            "SELECT quoted_amount FROM requests WHERE id = :request_id AND source = 'phone'"
+        );
+        $phoneOrder->execute([':request_id' => (int) $requestId]);
+        $phoneAmount = $phoneOrder->fetchColumn();
+        if ($phoneAmount !== false) {
+            return $phoneAmount === null ? null : (string) $phoneAmount;
+        }
+
         $quote = $this->conn->prepare(
             "SELECT total_amount FROM quotes
              WHERE request_id = :request_id AND status = 'accepted'
@@ -362,16 +387,32 @@ class TechnicianWorkModel
         $this->conn->beginTransaction();
         try {
             $lock = $this->conn->prepare(
-                'SELECT status FROM requests WHERE id = :id AND technician_id = :technician_id FOR UPDATE'
+                'SELECT status, source, travel_fee_status FROM requests
+                 WHERE id = :id AND technician_id = :technician_id FOR UPDATE'
             );
             $lock->execute([
                 ':id' => (int) $requestId,
                 ':technician_id' => (int) $technicianId,
             ]);
-            $currentStatus = $lock->fetchColumn();
-            if ($currentStatus === false) {
+            $requestData = $lock->fetch(PDO::FETCH_ASSOC);
+            if (!$requestData) {
                 $this->conn->rollBack();
                 return 'missing';
+            }
+            $currentStatus = $requestData['status'];
+            if ($requestData['source'] === 'phone' && $currentStatus === 'received' && $status === 'checking') {
+                $this->conn->rollBack();
+                return 'phone_accept_required';
+            }
+            if ($requestData['source'] === 'phone'
+                && in_array($status, ['waiting_parts', 'repairing'], true)
+                && !in_array($requestData['travel_fee_status'], ['accepted', 'free_first_phone_order'], true)) {
+                $this->conn->rollBack();
+                return 'travel_fee_required';
+            }
+            if ($requestData['source'] === 'phone' && $status === 'completed') {
+                $this->conn->rollBack();
+                return 'phone_completion_required';
             }
             if (!isset($allowedTransitions[$currentStatus])
                 || !in_array($status, $allowedTransitions[$currentStatus], true)) {
@@ -424,6 +465,21 @@ class TechnicianWorkModel
 
             $update = $this->conn->prepare('UPDATE requests SET status = :status WHERE id = :id');
             $update->execute([':status' => $status, ':id' => (int) $requestId]);
+            if ($requestData['source'] === 'phone'
+                && $requestData['travel_fee_status'] === 'free_first_phone_order'
+                && $currentStatus === 'checking'
+                && in_array($status, ['waiting_parts', 'repairing'], true)) {
+                $clearLocation = $this->conn->prepare(
+                    'UPDATE requests
+                     SET location_url = NULL, location_updated_at = NULL,
+                         customer_location_lat = NULL, customer_location_lng = NULL,
+                         customer_location_accuracy = NULL, travel_last_lat = NULL,
+                         travel_last_lng = NULL, travel_last_point_at = NULL,
+                         customer_location_shared_at = NULL, technician_location_shared_at = NULL
+                     WHERE id = :id'
+                );
+                $clearLocation->execute([':id' => (int) $requestId]);
+            }
             $log = $this->conn->prepare(
                 'INSERT INTO request_logs (request_id, status, note, changed_by)
                  VALUES (:request_id, :status, :note, :changed_by)'
@@ -678,8 +734,8 @@ class TechnicianWorkModel
     {
         $statement = $this->conn->prepare(
             'SELECT schedules.id, schedules.start_time, schedules.end_time, schedules.note,
-                    requests.id AS request_id, requests.code, requests.title, requests.status,
-                    users.full_name AS customer_name
+                    requests.id AS request_id, requests.code, requests.title, requests.status, requests.source,
+                    COALESCE(users.full_name, requests.guest_name) AS customer_name
              FROM schedules
              LEFT JOIN requests ON requests.id = schedules.request_id
              LEFT JOIN users ON users.id = requests.customer_id

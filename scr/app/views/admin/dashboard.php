@@ -1,6 +1,7 @@
 <?php
 $dashboardRevenueTotal = array_sum(array_column($dashboardRevenue['items'], 'value'));
-$pendingRequestsCount = (int) $stats['pending'];
+$unassignedPhoneOrderCount = (int) ($stats['unassigned_phone'] ?? 0);
+$pendingRequestsCount = (int) $stats['pending'] + $unassignedPhoneOrderCount;
 $otherRequestStatuses = max(0, (int) $stats['requests'] - (int) $stats['pending'] - (int) $stats['completed']);
 $dashboardStatusSeries = [
     ['label' => 'Chờ tiếp nhận', 'value' => (int) $stats['pending']],
@@ -74,11 +75,19 @@ $dashboardStatusSeries = [
         <div class="dashboard-pending-summary">
             <strong class="dashboard-pending-count"><?= $pendingRequestsCount ?></strong>
             <div>
-                <h2><?= $pendingRequestsCount > 0 ? 'yêu cầu đang chờ tiếp nhận' : 'Không có yêu cầu tồn đọng' ?></h2>
-                <p><?= $pendingRequestsCount > 0 ? 'Tiếp nhận sớm để bắt đầu xử lý yêu cầu.' : 'Yêu cầu mới sẽ hiển thị tại đây.' ?></p>
+                <h2><?= $pendingRequestsCount > 0 ? 'yêu cầu cần xử lý' : 'Không có yêu cầu tồn đọng' ?></h2>
+                <p>
+                    <?php if ($unassignedPhoneOrderCount > 0): ?>
+                        <?= $unassignedPhoneOrderCount ?> đơn hotline chưa có kỹ thuật viên.
+                    <?php elseif ($pendingRequestsCount > 0): ?>
+                        Tiếp nhận sớm để bắt đầu xử lý yêu cầu.
+                    <?php else: ?>
+                        Yêu cầu mới sẽ hiển thị tại đây.
+                    <?php endif; ?>
+                </p>
             </div>
         </div>
-        <a class="button" href="<?= htmlspecialchars(url('/admin/requests?status=pending'), ENT_QUOTES, 'UTF-8') ?>">Xem yêu cầu</a>
+        <a class="button" href="<?= htmlspecialchars(url('/admin/requests'), ENT_QUOTES, 'UTF-8') ?>">Xem yêu cầu</a>
     </article>
     <article class="card dashboard-top-technicians">
         <div class="dashboard-card-heading card-header">

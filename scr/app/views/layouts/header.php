@@ -6,7 +6,7 @@ $userRole = $currentUser['role'] ?? '';
 $currentRoute = trim((string) ($_GET['url'] ?? 'home'), '/');
 $routeParts = explode('/', $currentRoute);
 $currentPage = strtolower(explode('/', $currentRoute)[0] ?: 'home');
-$isAuthPage = in_array($currentRoute, ['auth/login', 'auth/register', 'auth/verify'], true);
+$isAuthPage = in_array($currentRoute, ['auth/login', 'auth/register'], true);
 $isProfilePage = $currentPage === 'profile';
 $isHomePage = $currentPage === 'home';
 $headerIsCustomer = $userRole === 'customer';
@@ -26,6 +26,7 @@ $flashMessages = $this->getFlash();
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <?php if (!empty($noIndex)): ?><meta name="robots" content="noindex"><?php endif; ?>
     <title><?= htmlspecialchars($pageTitle, ENT_QUOTES, 'UTF-8') ?></title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

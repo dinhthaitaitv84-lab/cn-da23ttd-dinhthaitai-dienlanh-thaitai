@@ -79,6 +79,7 @@ class TechnicianWorkController extends Controller
     {
         list($model, $technicianId) = $this->workContext();
         $job = $this->findOwnedJob($model, $id, $technicianId);
+        $job['csrf_token'] = $this->csrfToken();
         $this->view('technician/detail', [
             'title' => 'Công việc ' . $job['code'],
             'job' => $job,
@@ -111,6 +112,9 @@ class TechnicianWorkController extends Controller
         $messages = [
             'updated' => ['success', 'Đã cập nhật trạng thái công việc.'],
             'transition' => ['error', 'Không thể chuyển trạng thái theo thứ tự này.'],
+            'phone_accept_required' => ['error', 'Vui lòng dùng nút nhận việc cho đơn hotline.'],
+            'travel_fee_required' => ['error', 'Hãy ghi nhận quãng đường và chờ khách xác nhận phụ phí trước khi tiếp tục sửa chữa.'],
+            'phone_completion_required' => ['error', 'Vui lòng dùng xác nhận thu tiền để hoàn thành đơn hotline.'],
             'report_required' => ['error', 'Cần lưu biên bản sửa chữa trước khi hoàn thành.'],
             'quote_required' => ['error', 'Cần tạo báo giá trước khi hoàn thành.'],
             'stock' => ['error', 'Tồn kho không đủ để hoàn tất công việc.'],
@@ -118,6 +122,196 @@ class TechnicianWorkController extends Controller
             'invalid' => ['error', 'Thông tin trạng thái không hợp lệ.'],
         ];
         $message = $messages[$result] ?? ['error', 'Không thể cập nhật trạng thái.'];
+        $this->setFlash($message[0], $message[1]);
+        $this->redirect(url('/technicianWork/detail/' . (int) $id));
+    }
+
+    public function acceptPhoneJob($id = 0)
+    {
+        list($model, $technicianId) = $this->workContext();
+        $this->verifyPost();
+        $result = $this->model('RequestModel')->acceptPhoneJob((int) $id, $technicianId);
+        $messages = [
+            'accepted' => ['success', 'Đã nhận công việc hotline. Khi khách đồng ý chia sẻ vị trí, bạn có thể bắt đầu hành trình.'],
+            'invalid_status' => ['error', 'Công việc không còn ở trạng thái chờ nhận.'],
+            'missing' => ['error', 'Không tìm thấy công việc được phân công.'],
+        ];
+        $message = $messages[$result] ?? ['error', 'Không thể nhận công việc.'];
+        $this->setFlash($message[0], $message[1]);
+        $this->redirect(url('/technicianWork/detail/' . (int) $id));
+    }
+
+    private function travelJsonResponse($result, $httpStatus = 200)
+    {
+        http_response_code($httpStatus);
+        header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: no-store');
+        echo json_encode(['result' => $result]);
+    }
+
+    private function travelCoordinate($key)
+    {
+        $value = $_POST[$key] ?? null;
+        if (!is_scalar($value) || !is_numeric($value)) {
+            return null;
+        }
+        $number = (float) $value;
+        return is_finite($number) ? $number : null;
+    }
+
+    public function startPhoneTravel($id = 0)
+    {
+        list($model, $technicianId) = $this->workContext();
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !$this->verifyCsrf()) {
+            $this->travelJsonResponse('csrf', 400);
+            return;
+        }
+        $latitude = $this->travelCoordinate('latitude');
+        $longitude = $this->travelCoordinate('longitude');
+        $accuracy = $this->travelCoordinate('accuracy');
+        if ($latitude === null || $longitude === null || $accuracy === null) {
+            $this->travelJsonResponse('invalid_location', 422);
+            return;
+        }
+        $result = $this->model('RequestModel')->startPhoneTravel(
+            (int) $id,
+            $technicianId,
+            $latitude,
+            $longitude,
+            $accuracy
+        );
+        $this->travelJsonResponse($result, $result === 'started' ? 200 : 422);
+    }
+
+    public function recordPhoneTravelPoint($id = 0)
+    {
+        list($model, $technicianId) = $this->workContext();
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !$this->verifyCsrf()) {
+            $this->travelJsonResponse('csrf', 400);
+            return;
+        }
+        $latitude = $this->travelCoordinate('latitude');
+        $longitude = $this->travelCoordinate('longitude');
+        $accuracy = $this->travelCoordinate('accuracy');
+        if ($latitude === null || $longitude === null || $accuracy === null) {
+            $this->travelJsonResponse('invalid_location', 422);
+            return;
+        }
+        $result = $this->model('RequestModel')->recordPhoneTravelPoint(
+            (int) $id,
+            $technicianId,
+            $latitude,
+            $longitude,
+            $accuracy
+        );
+        $this->travelJsonResponse($result, $result === 'updated' ? 200 : 422);
+    }
+
+    public function arrivePhoneTravel($id = 0)
+    {
+        list($model, $technicianId) = $this->workContext();
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !$this->verifyCsrf()) {
+            $this->travelJsonResponse('csrf', 400);
+            return;
+        }
+        $result = $this->model('RequestModel')->arrivePhoneTravel((int) $id, $technicianId);
+        $this->travelJsonResponse($result, $result === 'awaiting_customer' ? 200 : 422);
+    }
+
+    public function phoneTravelStatus($id = 0)
+    {
+        list($model, $technicianId) = $this->workContext();
+        header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: no-store');
+        $status = $this->model('RequestModel')->getPhoneTravelStatusForTechnician(
+            (int) $id,
+            $technicianId
+        );
+        if (!$status) {
+            http_response_code(404);
+            echo json_encode(['error' => 'missing']);
+            return;
+        }
+
+        $canShare = $status['status'] === 'checking'
+            && in_array($status['travel_fee_status'], ['not_started', 'tracking', 'free_first_phone_order'], true)
+            && $status['customer_location_shared_at'] !== null
+            && $status['customer_location_lat'] !== null
+            && $status['customer_location_lng'] !== null;
+        $technicianLocationShared = $canShare
+            && $status['technician_location_shared_at'] !== null;
+        $customerMapUrl = $canShare
+            ? 'https://www.google.com/maps/dir/?api=1&destination='
+                . rawurlencode(
+                    number_format((float) $status['customer_location_lat'], 7, '.', '')
+                    . ',' . number_format((float) $status['customer_location_lng'], 7, '.', '')
+                )
+            : null;
+        echo json_encode([
+            'status' => $status['status'],
+            'travel_fee_status' => $status['travel_fee_status'],
+            'travel_distance_km' => $status['travel_distance_km'],
+            'travel_fee_amount' => $status['travel_fee_amount'],
+            'customer_location_shared' => $canShare,
+            'customer_map_url' => $customerMapUrl,
+            'location_url' => $technicianLocationShared ? $status['location_url'] : null,
+            'location_updated_at' => $technicianLocationShared ? $status['location_updated_at'] : null,
+        ]);
+    }
+
+    public function updateLocationLink($id = 0)
+    {
+        list($model, $technicianId) = $this->workContext();
+        $isAjax = ($_POST['ajax'] ?? '') === '1';
+        if ($isAjax) {
+            if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !$this->verifyCsrf()) {
+                $this->travelJsonResponse('csrf', 400);
+                return;
+            }
+        } else {
+            $this->verifyPost();
+        }
+        $locationInput = $_POST['location_url'] ?? '';
+        $result = $this->model('RequestModel')->updateLocationLink(
+            (int) $id,
+            $technicianId,
+            is_string($locationInput) ? $locationInput : ''
+        );
+        if ($isAjax) {
+            $httpStatus = $result === 'updated' ? 200 : 422;
+            $this->travelJsonResponse($result, $httpStatus);
+            return;
+        }
+        $messages = [
+            'updated' => ['success', 'Đã cập nhật liên kết vị trí cho khách.'],
+            'invalid_url' => ['error', 'Chỉ chấp nhận liên kết HTTPS từ Google Maps hoặc Zalo.'],
+            'invalid_status' => ['error', 'Chỉ có thể cập nhật vị trí sau khi đã nhận việc.'],
+            'missing' => ['error', 'Không tìm thấy công việc được phân công.'],
+        ];
+        $message = $messages[$result] ?? ['error', 'Không thể cập nhật liên kết vị trí.'];
+        $this->setFlash($message[0], $message[1]);
+        $this->redirect(url('/technicianWork/detail/' . (int) $id));
+    }
+
+    public function completePhoneJob($id = 0)
+    {
+        list($model, $technicianId) = $this->workContext();
+        $this->verifyPost();
+        $paymentMethod = $_POST['payment_method'] ?? '';
+        $result = $this->model('RequestModel')->completePhoneJob(
+            (int) $id,
+            $technicianId,
+            is_string($paymentMethod) ? $paymentMethod : ''
+        );
+        $messages = [
+            'completed' => ['success', 'Đã xác nhận thu tiền và hoàn thành đơn hotline.'],
+            'invalid_status' => ['error', 'Trạng thái công việc chưa thể hoàn thành.'],
+            'amount' => ['error', 'Đơn chưa có số tiền báo giá hợp lệ.'],
+            'travel_fee_required' => ['error', 'Chưa thể hoàn thành khi phụ phí đi lại chưa được khách xác nhận.'],
+            'invalid' => ['error', 'Vui lòng chọn hình thức thanh toán hợp lệ.'],
+            'missing' => ['error', 'Không tìm thấy công việc được phân công.'],
+        ];
+        $message = $messages[$result] ?? ['error', 'Không thể hoàn thành đơn hotline.'];
         $this->setFlash($message[0], $message[1]);
         $this->redirect(url('/technicianWork/detail/' . (int) $id));
     }
@@ -279,6 +473,7 @@ class TechnicianWorkController extends Controller
     {
         return [
             'pending' => 'Chờ tiếp nhận',
+            'awaiting_customer' => 'Chờ khách xác nhận',
             'received' => 'Đã tiếp nhận',
             'checking' => 'Đang kiểm tra',
             'waiting_parts' => 'Chờ linh kiện',

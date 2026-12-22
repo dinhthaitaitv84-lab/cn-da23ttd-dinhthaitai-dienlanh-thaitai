@@ -1,4 +1,19 @@
-<section class="request-detail">
+<?php
+$isPhoneOrder = ($request['source'] ?? 'web') === 'phone';
+$trackingPhone = preg_replace('/\s+/', '', (string) ($request['customer_phone'] ?? ''));
+$zaloPhone = preg_replace('/\D+/', '', $trackingPhone);
+if (strncmp($zaloPhone, '0', 1) === 0) {
+    $zaloPhone = '84' . substr($zaloPhone, 1);
+}
+$trackingMessage = $trackingUrl !== ''
+    ? 'Điện Lạnh Tại Nhà: hóa đơn dịch vụ ' . $request['code'] . ', giá '
+        . number_format((float) $request['quoted_amount'], 0, ',', '.') . ' đ. Anh/chị vui lòng xem và xác nhận tại: ' . $trackingUrl
+    : '';
+$smsUrl = $trackingUrl !== ''
+    ? 'sms:' . $trackingPhone . '?body=' . rawurlencode($trackingMessage)
+    : '';
+?>
+<section class="request-detail<?= $isPhoneOrder ? ' phone-order-detail' : '' ?>">
     <header class="request-detail-header">
         <div>
             <h1><?= htmlspecialchars($request['code'], ENT_QUOTES, 'UTF-8') ?></h1>
@@ -16,15 +31,53 @@
             <section class="card info-grid-card">
                 <h2>Thông tin yêu cầu</h2>
                 <div class="request-info-grid info-grid">
+                    <div><strong>Nguồn đơn</strong><span><?= ($request['source'] ?? 'web') === 'phone' ? 'Đặt qua hotline' : 'Đặt trên website' ?></span></div>
                     <div><strong>Dịch vụ</strong><span><?= htmlspecialchars($request['service_name'], ENT_QUOTES, 'UTF-8') ?> (<?= htmlspecialchars($request['category_name'], ENT_QUOTES, 'UTF-8') ?>)</span></div>
                     <div><strong>Thiết bị</strong><span><?= htmlspecialchars(trim(($request['device_name'] ?? '') . (($request['device_brand'] ?? '') !== '' ? ' - ' . $request['device_brand'] : '') . (($request['device_model'] ?? '') !== '' ? ' ' . $request['device_model'] : '')) ?: 'Chưa khai báo', ENT_QUOTES, 'UTF-8') ?></span></div>
-                    <div><strong>Địa chỉ</strong><span><?= nl2br(htmlspecialchars($request['address'], ENT_QUOTES, 'UTF-8')) ?></span></div>
+                    <?php if (!$isPhoneOrder): ?><div><strong>Địa chỉ</strong><span><?= nl2br(htmlspecialchars($request['address'], ENT_QUOTES, 'UTF-8')) ?></span></div><?php endif; ?>
                     <div><strong>Thời gian mong muốn</strong><span><?= htmlspecialchars(date('d/m/Y H:i', strtotime($request['preferred_time'])), ENT_QUOTES, 'UTF-8') ?></span></div>
                     <div><strong>Kỹ thuật viên</strong><span><?= htmlspecialchars($request['technician_name'] ?? 'Chưa phân công', ENT_QUOTES, 'UTF-8') ?></span></div>
                     <div><strong>Tiêu đề</strong><span><?= htmlspecialchars($request['title'], ENT_QUOTES, 'UTF-8') ?></span></div>
                     <div class="request-description"><strong>Mô tả hư hỏng</strong><span><?= !empty($request['description']) ? nl2br(htmlspecialchars($request['description'], ENT_QUOTES, 'UTF-8')) : 'Chưa có mô tả.' ?></span></div>
                 </div>
             </section>
+            <?php if ($isPhoneOrder): ?>
+                <section class="card info-grid-card">
+                    <h2>Khách hàng</h2>
+                    <div class="request-info-grid info-grid">
+                        <div><strong>Họ tên</strong><span><?= htmlspecialchars($request['customer_name'] ?? '', ENT_QUOTES, 'UTF-8') ?></span></div>
+                        <div><strong>Số điện thoại</strong><span><a href="tel:<?= htmlspecialchars(preg_replace('/[^\d+]/', '', $trackingPhone), ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($request['customer_phone'] ?? '', ENT_QUOTES, 'UTF-8') ?></a></span></div>
+                        <div><strong>Địa chỉ</strong><span><?= nl2br(htmlspecialchars($request['address'], ENT_QUOTES, 'UTF-8')) ?></span></div>
+                        <div><strong>Giá dịch vụ</strong><span><?= number_format((float) $request['quoted_amount'], 0, ',', '.') ?>&nbsp;₫</span></div>
+                        <?php if (($request['travel_fee_status'] ?? '') === 'free_first_phone_order'): ?>
+                            <div><strong>Phí đi lại</strong><span>Miễn phí (đơn hotline hoàn thành đầu tiên theo số điện thoại)</span></div>
+                        <?php elseif (in_array(($request['travel_fee_status'] ?? ''), ['tracking', 'awaiting_customer', 'accepted', 'declined'], true)): ?>
+                            <div><strong>Quãng đường một chiều</strong><span><?= number_format((float) $request['travel_distance_km'], 3, ',', '.') ?> km</span></div>
+                            <div><strong>Phụ phí đi lại</strong><span><?= number_format((float) $request['travel_fee_amount'], 0, ',', '.') ?>&nbsp;₫
+                                <?= $request['travel_fee_status'] === 'awaiting_customer' ? '(chờ khách xác nhận)' : '' ?>
+                                <?= $request['travel_fee_status'] === 'accepted' ? '(đã xác nhận)' : '' ?>
+                                <?= $request['travel_fee_status'] === 'declined' ? '(khách từ chối)' : '' ?>
+                            </span></div>
+                        <?php endif; ?>
+                        <div><strong>Xác nhận hóa đơn</strong><span>
+                            <?php if (!empty($request['customer_confirmed_at'])): ?>
+                                Đã xác nhận <?= htmlspecialchars(date('d/m/Y H:i', strtotime($request['customer_confirmed_at'])), ENT_QUOTES, 'UTF-8') ?>
+                                (<?= $request['confirmed_via'] === 'staff' ? 'nhân viên ghi nhận' : 'qua liên kết' ?>)
+                            <?php elseif ($request['status'] === 'cancelled' && $request['source'] === 'phone'): ?>
+                                Khách đã từ chối
+                            <?php else: ?>
+                                Chưa xác nhận
+                            <?php endif; ?>
+                        </span></div>
+                        <?php if (!empty($request['location_url'])): ?>
+                            <div><strong>Vị trí kỹ thuật viên</strong><span><a href="<?= htmlspecialchars($request['location_url'], ENT_QUOTES, 'UTF-8') ?>" target="_blank" rel="noopener noreferrer">Mở liên kết vị trí</a></span></div>
+                        <?php endif; ?>
+                    </div>
+                    <?php if ($request['status'] === 'pending' && empty($request['technician_id'])): ?>
+                        <div class="flash flash-warning">Đơn đã được khách xác nhận nhưng chưa có kỹ thuật viên. Hãy phân công thủ công.</div>
+                    <?php endif; ?>
+                </section>
+            <?php endif; ?>
 
             <section class="detail-section card">
                 <h2>Ảnh đính kèm</h2>
@@ -43,6 +96,7 @@
 
             <section class="request-detail-processing">
                 <h2 class="request-processing-heading">Kết quả xử lý và chi phí</h2>
+                <?php if (($request['source'] ?? 'web') !== 'phone'): ?>
                 <section class="detail-section card repair-report-section">
                     <h2>Báo cáo sửa chữa</h2>
                     <?php if (!empty($request['report'])): ?>
@@ -91,6 +145,7 @@
                         <div class="empty-state"><span class="empty-state-icon"><?= icon('request') ?></span><span>Chưa có báo giá.</span></div>
                     <?php endif; ?>
                 </section>
+                <?php endif; ?>
 
                 <section class="detail-section card payment-section">
                     <h2>Thanh toán</h2>
@@ -100,11 +155,13 @@
                         <p><strong>Hình thức:</strong> <?= $request['payment_method'] === 'cash' ? 'Tiền mặt' : 'Chuyển khoản' ?></p>
                         <p><strong>Số tiền đã thu:</strong> <?= number_format((float) $request['paid_amount'], 2, ',', '.') ?>&nbsp;₫</p>
                         <?php if (!empty($request['paid_at'])): ?><p><strong>Thời gian thu:</strong> <?= htmlspecialchars(date('d/m/Y H:i', strtotime($request['paid_at'])), ENT_QUOTES, 'UTF-8') ?></p><?php endif; ?>
-                        <form method="post" action="<?= htmlspecialchars(url('/admin/requestPayment/' . (int) $request['id']), ENT_QUOTES, 'UTF-8') ?>" data-confirm="Hủy xác nhận đã thu tiền?">
-                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($this->csrfToken(), ENT_QUOTES, 'UTF-8') ?>">
-                            <input type="hidden" name="payment_action" value="unpaid">
-                            <button class="button-danger" type="submit">Hủy xác nhận thu tiền</button>
-                        </form>
+                        <?php if (($request['source'] ?? 'web') !== 'phone'): ?>
+                            <form method="post" action="<?= htmlspecialchars(url('/admin/requestPayment/' . (int) $request['id']), ENT_QUOTES, 'UTF-8') ?>" data-confirm="Hủy xác nhận đã thu tiền?">
+                                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($this->csrfToken(), ENT_QUOTES, 'UTF-8') ?>">
+                                <input type="hidden" name="payment_action" value="unpaid">
+                                <button class="button-danger" type="submit">Hủy xác nhận thu tiền</button>
+                            </form>
+                        <?php endif; ?>
                     <?php elseif ($request['status'] === 'completed' && $request['collection_amount'] !== null): ?>
                         <form method="post" action="<?= htmlspecialchars(url('/admin/requestPayment/' . (int) $request['id']), ENT_QUOTES, 'UTF-8') ?>">
                             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($this->csrfToken(), ENT_QUOTES, 'UTF-8') ?>">
@@ -144,16 +201,52 @@
         </div>
 
         <aside class="request-detail-sidebar">
-            <section class="card detail-section request-customer-card">
-                <h2>Khách hàng</h2>
-                <strong><?= htmlspecialchars($request['customer_name'], ENT_QUOTES, 'UTF-8') ?></strong>
-                <?php if (!empty($request['customer_phone'])): ?>
-                    <a href="tel:<?= htmlspecialchars(preg_replace('/[^\d+]/', '', $request['customer_phone']), ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($request['customer_phone'], ENT_QUOTES, 'UTF-8') ?></a>
+            <?php if ($isPhoneOrder): ?>
+                <?php if ($trackingUrl !== ''): ?>
+                    <section class="card detail-section phone-order-share" data-phone-order-share>
+                        <h2>Liên kết theo dõi mới</h2>
+                        <p>Liên kết chỉ hiển thị một lần. Hãy sao chép và gửi lại cho khách.</p>
+                        <div class="phone-order-link-box">
+                            <span>Liên kết theo dõi</span>
+                            <a class="phone-order-tracking-link" href="<?= htmlspecialchars($trackingUrl, ENT_QUOTES, 'UTF-8') ?>" target="_blank" rel="noopener noreferrer"><?= htmlspecialchars($trackingUrl, ENT_QUOTES, 'UTF-8') ?></a>
+                        </div>
+                        <div class="track-actions">
+                            <button class="button button-outline" type="button" data-copy-phone-link="<?= htmlspecialchars($trackingUrl, ENT_QUOTES, 'UTF-8') ?>">Sao chép liên kết</button>
+                            <a class="button button-outline" href="https://zalo.me/<?= htmlspecialchars($zaloPhone, ENT_QUOTES, 'UTF-8') ?>" target="_blank" rel="noopener noreferrer" data-send-zalo data-message="<?= htmlspecialchars($trackingMessage, ENT_QUOTES, 'UTF-8') ?>">Gửi Zalo</a>
+                            <a class="button button-outline" href="<?= htmlspecialchars($smsUrl, ENT_QUOTES, 'UTF-8') ?>">Gửi SMS</a>
+                        </div>
+                        <p class="phone-order-share-status" data-phone-order-share-status aria-live="polite"></p>
+                    </section>
                 <?php endif; ?>
-                <a href="mailto:<?= htmlspecialchars($request['customer_email'], ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($request['customer_email'], ENT_QUOTES, 'UTF-8') ?></a>
-            </section>
+                <?php if ($request['status'] === 'awaiting_customer'): ?>
+                    <form class="card detail-section" method="post" action="<?= htmlspecialchars(url('/admin/regeneratePhoneTrackingToken/' . (int) $request['id']), ENT_QUOTES, 'UTF-8') ?>">
+                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($this->csrfToken(), ENT_QUOTES, 'UTF-8') ?>">
+                        <h2>Gửi lại liên kết</h2>
+                        <p>Tạo liên kết mới để vô hiệu hóa liên kết cũ, sau đó sao chép hoặc gửi lại cho khách.</p>
+                        <button type="submit">Tạo lại liên kết và gửi lại</button>
+                    </form>
+                    <form class="card detail-section" method="post" action="<?= htmlspecialchars(url('/admin/respondPhoneOrder/' . (int) $request['id']), ENT_QUOTES, 'UTF-8') ?>">
+                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($this->csrfToken(), ENT_QUOTES, 'UTF-8') ?>">
+                        <h2>Ghi nhận xác nhận qua điện thoại</h2>
+                        <button type="submit" name="decision" value="accept">Khách đồng ý hóa đơn</button>
+                        <button class="button-danger" type="submit" name="decision" value="decline">Khách từ chối hóa đơn</button>
+                    </form>
+                <?php endif; ?>
+            <?php else: ?>
+                    <section class="card detail-section request-customer-card">
+                        <h2>Khách hàng</h2>
+                        <strong><?= htmlspecialchars($request['customer_name'] ?? '', ENT_QUOTES, 'UTF-8') ?></strong>
+                        <?php if (!empty($request['customer_phone'])): ?>
+                            <a href="tel:<?= htmlspecialchars(preg_replace('/[^\d+]/', '', $request['customer_phone']), ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($request['customer_phone'], ENT_QUOTES, 'UTF-8') ?></a>
+                        <?php endif; ?>
+                        <?php if (!empty($request['customer_email'])): ?>
+                            <a href="mailto:<?= htmlspecialchars($request['customer_email'], ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($request['customer_email'], ENT_QUOTES, 'UTF-8') ?></a>
+                        <?php endif; ?>
+                    </section>
+            <?php endif; ?>
             <?php if (!in_array($request['status'], ['completed', 'cancelled'], true)): ?>
                 <div class="admin-action-grid">
+                    <?php if (!(($request['source'] ?? 'web') === 'phone' && $request['status'] === 'awaiting_customer')): ?>
                     <form id="requestAssign" class="card admin-action-card" method="post" action="<?= htmlspecialchars(url('/admin/requestAssign/' . (int) $request['id']), ENT_QUOTES, 'UTF-8') ?>" data-schedule-form data-duration="<?= (int) $request['est_minutes'] ?>">
                         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($this->csrfToken(), ENT_QUOTES, 'UTF-8') ?>">
                         <h2><?= empty($request['technician_id']) ? 'Phân công kỹ thuật viên' : 'Phân công lại' ?></h2>
@@ -190,6 +283,7 @@
                         <div class="form-group"><label for="end_time">Kết thúc</label><input id="end_time" name="end_time" type="datetime-local" value="<?= htmlspecialchars($defaultEnd, ENT_QUOTES, 'UTF-8') ?>" required></div>
                         <button type="submit">Lưu phân công</button>
                     </form>
+                    <?php endif; ?>
                     <form class="card admin-action-card" method="post" action="<?= htmlspecialchars(url('/admin/requestPriority/' . (int) $request['id']), ENT_QUOTES, 'UTF-8') ?>">
                         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($this->csrfToken(), ENT_QUOTES, 'UTF-8') ?>">
                         <h2>Mức ưu tiên</h2>
@@ -229,3 +323,57 @@
     <form method="dialog"><button class="button-secondary" type="submit">Đóng</button></form>
     <img alt="Ảnh yêu cầu được phóng to">
 </dialog>
+<?php if ($isPhoneOrder && $trackingUrl !== ''): ?>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    var status = document.querySelector('[data-phone-order-share-status]');
+    function copyText(value) {
+        if (navigator.clipboard && window.isSecureContext) {
+            return navigator.clipboard.writeText(value);
+        }
+        var input = document.createElement('textarea');
+        input.value = value;
+        input.setAttribute('readonly', '');
+        input.style.position = 'fixed';
+        input.style.opacity = '0';
+        document.body.appendChild(input);
+        input.select();
+        var copied = document.execCommand('copy');
+        input.remove();
+        return copied ? Promise.resolve() : Promise.reject(new Error('copy'));
+    }
+
+    document.querySelectorAll('[data-copy-phone-link]').forEach(function (button) {
+        button.addEventListener('click', function () {
+            copyText(button.dataset.copyPhoneLink)
+                .then(function () {
+                    if (status) {
+                        status.textContent = 'Đã sao chép liên kết theo dõi.';
+                    }
+                })
+                .catch(function () {
+                    if (status) {
+                        status.textContent = 'Không thể sao chép tự động. Hãy sao chép liên kết bên trên.';
+                    }
+                });
+        });
+    });
+
+    document.querySelectorAll('[data-send-zalo]').forEach(function (link) {
+        link.addEventListener('click', function () {
+            copyText(link.dataset.message || '')
+                .then(function () {
+                    if (status) {
+                        status.textContent = 'Đã sao chép nội dung. Dán tin nhắn vào cuộc trò chuyện Zalo vừa mở.';
+                    }
+                })
+                .catch(function () {
+                    if (status) {
+                        status.textContent = 'Không thể sao chép tự động. Hãy sao chép nội dung tin nhắn thủ công.';
+                    }
+                });
+        });
+    });
+});
+</script>
+<?php endif; ?>

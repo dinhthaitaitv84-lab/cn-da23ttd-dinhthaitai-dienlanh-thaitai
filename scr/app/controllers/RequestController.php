@@ -161,6 +161,7 @@ class RequestController extends Controller
         $this->requireRole('customer');
         $statuses = [
             'pending' => 'Chờ tiếp nhận',
+            'awaiting_customer' => 'Chờ khách xác nhận',
             'received' => 'Đã tiếp nhận',
             'checking' => 'Đang kiểm tra',
             'waiting_parts' => 'Chờ linh kiện',
@@ -220,6 +221,7 @@ class RequestController extends Controller
             'warrantyExpiresAt' => $warrantyExpiresAt,
             'statusLabels' => [
                 'pending' => 'Chờ tiếp nhận',
+                'awaiting_customer' => 'Chờ khách xác nhận',
                 'received' => 'Đã tiếp nhận',
                 'checking' => 'Đang kiểm tra',
                 'waiting_parts' => 'Chờ linh kiện',
