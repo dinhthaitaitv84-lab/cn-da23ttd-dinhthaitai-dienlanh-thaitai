@@ -93,7 +93,7 @@ thesis/
 ├── doc/               # Đề cương chi tiết và báo cáo (.docx)
 ├── pdf/               # Đề cương chi tiết và báo cáo (.pdf)
 ├── html/              # Đề cương chi tiết dạng web
-├── abs/               # Bài thuyết trình (.pptx)
+├── abs/               # Bài thuyết trình (.pptx) và poster (.pptx, .pdf)
 └── refs/              # Danh mục tài liệu tham khảo
 ```
 
