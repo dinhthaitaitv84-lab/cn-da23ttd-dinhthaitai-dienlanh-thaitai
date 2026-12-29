@@ -80,9 +80,12 @@ scr/
 └── index.php          # Front controller
 
 setup/
-├── database.sql       # Khởi tạo cơ sở dữ liệu
-├── migration_*.sql    # Cập nhật cấu trúc cho cơ sở dữ liệu hiện có
-└── seed_*.sql         # Dữ liệu mẫu
+├── database.sql                    # Khởi tạo cơ sở dữ liệu trên máy cục bộ
+├── database_hosting.sql            # Khởi tạo mới trên hosting (xóa bảng cũ nếu có)
+├── database_hosting_preserve.sql   # Bổ sung bảng, cột còn thiếu và giữ dữ liệu cũ
+├── migration_phone_*.sql           # Bổ sung cấu trúc cho đơn hotline
+├── seed_parts.sql                  # Dữ liệu mẫu linh kiện
+└── seed_service_data.sql           # Dữ liệu mẫu tài khoản, dịch vụ và yêu cầu
 
 progress-report/       # Báo cáo tiến độ theo từng giai đoạn
 
@@ -118,6 +121,7 @@ Không ghi thông tin kết nối hoặc khóa dịch vụ thật vào mã ngu�
 ## 7. Cơ sở dữ liệu và triển khai
 
 - Cài đặt mới: import `setup/database.sql`.
+- Dữ liệu mẫu để chạy thử: import tiếp `setup/seed_parts.sql`, rồi `setup/seed_service_data.sql`. Chỉ dùng trên máy cục bộ vì tệp này làm mới dữ liệu mẫu.
 - Cơ sở dữ liệu đang hoạt động: sao lưu trước, sau đó chỉ chạy các migration cần thiết theo hướng dẫn trong [DEPLOY.md](DEPLOY.md).
 - Không import lại toàn bộ schema lên cơ sở dữ liệu đang có nếu chưa xác định rõ ảnh hưởng đến dữ liệu.
 - Khi triển khai hosting (ví dụ InfinityFree), cập nhật thông tin kết nối, `BASE_URL`, quyền ghi của `scr/public/uploads` và `scr/logs`, đồng thời bật HTTPS.

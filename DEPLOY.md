@@ -3,10 +3,10 @@
 ## Cập nhật cơ sở dữ liệu
 
 1. Sao lưu cơ sở dữ liệu trước khi triển khai.
-2. Chạy `setup/database.sql` khi cài mới. Với cơ sở dữ liệu hiện có, chạy lần lượt `setup/migration_phone_orders.sql` và `setup/migration_phone_travel.sql`.
+2. Chạy `setup/database.sql` khi cài mới. Với cơ sở dữ liệu hiện có, chạy lần lượt `setup/database_hosting_preserve.sql`, `setup/migration_phone_orders.sql` và `setup/migration_phone_travel.sql`.
 3. Trên máy local, mở phpMyAdmin của XAMPP, chọn database dự án, vào **Import**, chọn từng tệp migration và thực thi.
 4. Trên hosting, mở phpMyAdmin trong bảng điều khiển hosting, chọn database dự án, vào **Import**, chọn từng tệp migration và thực thi.
-5. Hai migration có thể chạy lại; không xóa bảng `pending_registrations`.
+5. Các tệp trên có thể chạy lại; không xóa bảng `pending_registrations`.
 
 ## Phụ phí đi lại hotline
 
