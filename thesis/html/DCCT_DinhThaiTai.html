@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="vi" xml:lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>����� c����ng chi ti���t - ��inh Th��i T��i</title>
+  <style>
+    html {
+      color: #1a1a1a;
+      background-color: #fdfdfd;
+    }
+    body {
+      margin: 0 auto;
+      max-width: 36em;
+      padding-left: 50px;
+      padding-right: 50px;
+      padding-top: 50px;
+      padding-bottom: 50px;
+      hyphens: auto;
+      overflow-wrap: break-word;
+      text-rendering: optimizeLegibility;
+      font-kerning: normal;
+    }
+    @media (max-width: 600px) {
+      body {
+        font-size: 0.9em;
+        padding: 12px;
+      }
+      h1 {
+        font-size: 1.8em;
+      }
+    }
+    @media print {
+      html {
+        background-color: white;
+      }
+      body {
+        background-color: transparent;
+        color: black;
+        font-size: 12pt;
+      }
+      p, h2, h3 {
+        orphans: 3;
+        widows: 3;
+      }
+      h2, h3, h4 {
+        page-break-after: avoid;
+      }
+    }
+    p {
+      margin: 1em 0;
+    }
+    a {
+      color: #1a1a1a;
+    }
+    a:visited {
+      color: #1a1a1a;
+    }
+    img {
+      max-width: 100%;
+    }
+    h1, h2, h3, h4, h5, h6 {
+      margin-top: 1.4em;
+    }
+    h5, h6 {
+      font-size: 1em;
+      font-style: italic;
+    }
+    h6 {
+      font-weight: normal;
+    }
+    ol, ul {
+      padding-left: 1.7em;
+      margin-top: 1em;
+    }
+    li > ol, li > ul {
+      margin-top: 0;
+    }
+    blockquote {
+      margin: 1em 0 1em 1.7em;
+      padding-left: 1em;
+      border-left: 2px solid #e6e6e6;
+      color: #606060;
+    }
+    code {
+      font-family: Menlo, Monaco, Consolas, 'Lucida Console', monospace;
+      font-size: 85%;
+      margin: 0;
+      hyphens: manual;
+    }
+    pre {
+      margin: 1em 0;
+      overflow: auto;
+    }
+    pre code {
+      padding: 0;
+      overflow: visible;
+      overflow-wrap: normal;
+    }
+    .sourceCode {
+     background-color: transparent;
+     overflow: visible;
+    }
+    hr {
+      background-color: #1a1a1a;
+      border: none;
+      height: 1px;
+      margin: 1em 0;
+    }
+    table {
+      margin: 1em 0;
+      border-collapse: collapse;
+      width: 100%;
+      overflow-x: auto;
+      display: block;
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    table caption {
+      margin-bottom: 0.75em;
+    }
+    tbody {
+      margin-top: 0.5em;
+      border-top: 1px solid #1a1a1a;
+      border-bottom: 1px solid #1a1a1a;
+    }
+    th {
+      border-top: 1px solid #1a1a1a;
+      padding: 0.25em 0.5em 0.25em 0.5em;
+    }
+    td {
+      padding: 0.125em 0.5em 0.25em 0.5em;
+    }
+    header {
+      margin-bottom: 4em;
+      text-align: center;
+    }
+    #TOC li {
+      list-style: none;
+    }
+    #TOC ul {
+      padding-left: 1.3em;
+    }
+    #TOC > ul {
+      padding-left: 0;
+    }
+    #TOC a:not(:hover) {
+      text-decoration: none;
+    }
+    code{white-space: pre-wrap;}
+    span.smallcaps{font-variant: small-caps;}
+    div.columns{display: flex; gap: min(4vw, 1.5em);}
+    div.column{flex: auto; overflow-x: auto;}
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+    .display.math{display: block; text-align: center; margin: 0.5rem auto;}
+  </style>
+</head>
+<body>
+<header id="title-block-header">
+<h1 class="title">����� c����ng chi ti���t - ��inh Th��i T��i</h1>
+</header>
+<p>TRƯỜNG KỸ THUẬT VÀ CÔNG NGHỆ</p>
+<p><strong>KHOA CÔNG NGHỆ THÔNG TIN</strong></p>
+<p><strong>ĐỀ CƯƠNG CHI TIẾT</strong></p>
+<p><strong>THỰC TẬP ĐỒ ÁN CHUYÊN NGÀNH</strong></p>
+<table>
+<colgroup>
+<col style="width: 6%" />
+<col style="width: 20%" />
+<col style="width: 72%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th><strong>1.</strong></th>
+<th><strong>TÊN ĐỀ TÀI</strong></th>
+<th>Xây dựng website quản lý dịch vụ sửa chữa điện, điện lạnh tại
+nhà</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>2.</strong></td>
+<td><strong>SINH VIÊN THỰC HIỆN</strong></td>
+<td><p>- Họ và tên: Đinh Thái Tài</p>
+<p>- MSSV: 110123170</p>
+<p>- Điện thoại: 0355527497</p>
+<p>- Email: dinhthaitaitv84@gmail.com</p>
+<p>- Mã lớp: DA23TTD</p></td>
+</tr>
+<tr class="even">
+<td><strong>3.</strong></td>
+<td><strong>GIẢNG VIÊN HƯỚNG DẪN</strong></td>
+<td><p>- Họ và tên: Dương Ngọc Vân Khanh</p>
+<p>- Học hàm, học vị: Thạc sĩ</p></td>
+</tr>
+<tr class="odd">
+<td><strong>4.</strong></td>
+<td colspan="2"><p><strong>TÍNH CẤP THIẾT CỦA ĐỀ TÀI</strong></p>
+<p>Các thiết bị điện và điện lạnh như máy lạnh, tủ lạnh, máy giặt, máy
+nước nóng đã trở thành vật dụng quen thuộc trong mỗi gia đình. Khi thiết
+bị hư hỏng, người dùng mong muốn được hỗ trợ nhanh ngay tại nhà, biết
+trước chi phí và theo dõi được tiến độ xử lý.</p>
+<p>Tuy nhiên, nhiều cơ sở sửa chữa quy mô nhỏ vẫn tiếp nhận yêu cầu qua
+điện thoại hoặc tin nhắn và ghi chép rời rạc. Cách làm này dễ dẫn đến
+ghi nhầm địa chỉ hoặc tình trạng hư hỏng, phân công trùng lịch kỹ thuật
+viên, khó tra cứu lịch sử sửa chữa, bảo hành và mất nhiều thời gian khi
+tổng hợp doanh thu. Ngoài ra, nhiều khách chỉ muốn gọi điện đặt dịch vụ
+mà không đăng ký tài khoản nên không có cách theo dõi đơn của mình.</p>
+<p>Vì vậy, đề tài “Xây dựng website quản lý dịch vụ sửa chữa điện, điện
+lạnh tại nhà” được thực hiện nhằm số hóa quy trình từ tiếp nhận yêu cầu
+(trên website hoặc qua hotline), phân công, xử lý, báo giá, thu tiền đến
+thống kê doanh thu; đồng thời cho phép khách không có tài khoản xác nhận
+và theo dõi đơn bằng một liên kết riêng.</p></td>
+</tr>
+<tr class="even">
+<td><strong>5.</strong></td>
+<td colspan="2"><p><strong>MỤC TIÊU CỦA ĐỀ TÀI</strong></p>
+<p><strong>Mục tiêu tổng quát:</strong> Xây dựng website hỗ trợ quản lý
+hoạt động sửa chữa, bảo trì điện và điện lạnh tại nhà, đáp ứng nhu cầu
+của khách hàng có tài khoản, khách vãng lai đặt qua hotline, kỹ thuật
+viên và quản trị viên.</p>
+<p><strong>Mục tiêu cụ thể:</strong></p>
+<blockquote>
+<p>• Khảo sát quy trình tiếp nhận yêu cầu, phân công kỹ thuật viên và xử
+lý dịch vụ sửa chữa tại nhà.</p>
+<p>• Phân tích yêu cầu, thiết kế cơ sở dữ liệu và kiến trúc hệ thống
+theo mô hình MVC.</p>
+<p>• Xây dựng các chức năng quản lý dịch vụ, linh kiện, thiết bị, lịch
+làm việc, lịch sử sửa chữa, báo giá, ghi nhận thanh toán, hỗ trợ khách
+hàng và báo cáo thống kê.</p>
+<p>• Xây dựng nghiệp vụ đơn đặt qua hotline: hóa đơn tạm gửi bằng liên
+kết riêng, tự động phân công, theo dõi vị trí kỹ thuật viên và tính phụ
+phí di chuyển.</p>
+<p>• Bảo đảm các yêu cầu cơ bản về an toàn thông tin; triển khai thử
+nghiệm website trên máy chủ trực tuyến và quản lý mã nguồn bằng Git,
+GitHub.</p>
+</blockquote>
+<p><strong>NỘI DUNG NGHIÊN CỨU</strong></p>
+<blockquote>
+<p>• <strong>Nội dung 1:</strong> Khảo sát quy trình thủ công và các
+giải pháp hiện có; xác định bốn nhóm người dùng và hai quy trình đặt
+dịch vụ (trên website và qua hotline).</p>
+<p>• <strong>Nội dung 2:</strong> Tìm hiểu cơ sở lý thuyết và công nghệ:
+mô hình client-server, kiến trúc MVC, HTML5, CSS3, JavaScript thuần, PHP
+thuần với PDO, MySQL/MariaDB, an toàn ứng dụng web, Geolocation API và
+công thức haversine.</p>
+<p>• <strong>Nội dung 3:</strong> Phân tích yêu cầu; vẽ sơ đồ use case,
+trạng thái, tuần tự và thực thể - quan hệ; thiết kế cơ sở dữ liệu gồm 18
+bảng và giao diện cho từng nhóm người dùng.</p>
+<p>• <strong>Nội dung 4:</strong> Lập trình chức năng cho khách hàng,
+khách vãng lai, kỹ thuật viên và quản trị viên.</p>
+<p>• <strong>Nội dung 5:</strong> Kiểm thử theo 20 kịch bản, sửa lỗi,
+triển khai website lên dịch vụ lưu trữ InfinityFree và hoàn thiện quyển
+báo cáo.</p>
+</blockquote></td>
+</tr>
+<tr class="odd">
+<td><strong>6.</strong></td>
+<td colspan="2"><p><strong>ĐỐI TƯỢNG VÀ PHẠM VI NGHIÊN CỨU</strong></p>
+<p><strong>6.1. Đối tượng nghiên cứu</strong></p>
+<p>Quy trình nghiệp vụ của dịch vụ sửa chữa điện, điện lạnh tại nhà:
+tiếp nhận yêu cầu, xác định mức ưu tiên, phân công, cập nhật trạng thái,
+báo giá, thu tiền và bảo hành.</p>
+<p>Các công nghệ phát triển ứng dụng web dùng để hiện thực hóa quy
+trình: PHP thuần theo mô hình MVC, MySQL, HTML, CSS, JavaScript và định
+vị trên trình duyệt.</p>
+<p><strong>6.2. Phạm vi nghiên cứu</strong></p>
+<p><strong>Về chức năng:</strong></p>
+<blockquote>
+<p>• Khách hàng: đăng ký, đăng nhập, xem dịch vụ, quản lý thiết bị, gửi
+yêu cầu kèm hình ảnh, theo dõi và hủy yêu cầu, phản hồi báo giá, xác
+nhận hoàn thành, đánh giá, nhắn tin hỗ trợ.</p>
+<p>• Khách vãng lai: xem và xác nhận hóa đơn tạm qua liên kết, chia sẻ
+vị trí, theo dõi kỹ thuật viên, xác nhận phụ phí di chuyển, xem hóa đơn
+hoàn thành, đánh giá và tra cứu đơn.</p>
+<p>• Kỹ thuật viên: nhận việc, cập nhật trạng thái, lập báo cáo sửa chữa
+và báo giá, chia sẻ vị trí khi di chuyển, ghi nhận thu tiền, xem lịch
+làm việc.</p>
+<p>• Quản trị viên: quản lý khách hàng, kỹ thuật viên, dịch vụ, linh
+kiện; tạo đơn hotline; phân công có gợi ý; quản lý lịch, đánh giá, hỗ
+trợ khách hàng; xem và xuất báo cáo; xem nhật ký hoạt động.</p>
+</blockquote>
+<p>Mỗi yêu cầu có một trong chín trạng thái: chờ khách xác nhận, chờ
+tiếp nhận, đã tiếp nhận, đang kiểm tra, chờ linh kiện, đang sửa chữa, đã
+báo giá, hoàn thành, đã hủy.</p>
+<p><strong>Về giới hạn:</strong> Thu tiền được ghi nhận thủ công, không
+tích hợp cổng thanh toán trực tuyến; nhân viên tự gửi liên kết qua Zalo
+hoặc SMS; quãng đường tính theo đường chim bay; không xây dựng ứng dụng
+di động riêng.</p>
+<p><strong>Về nơi áp dụng:</strong> Các cơ sở sửa chữa điện, điện lạnh
+quy mô vừa và nhỏ; nội dung dịch vụ hướng đến khu vực Trà Vinh, Vĩnh
+Long và Bến Tre.</p>
+<p><strong>Về dữ liệu:</strong> Sử dụng dữ liệu mẫu do người thực hiện
+tạo ra, không dùng thông tin cá nhân thật của khách hàng.</p></td>
+</tr>
+<tr class="even">
+<td><strong>7.</strong></td>
+<td colspan="2"><p><strong>PHƯƠNG PHÁP NGHIÊN CỨU</strong></p>
+<p><strong>Khảo sát và phân tích:</strong> Tìm hiểu cách vận hành của
+dịch vụ sửa chữa tại nhà và tài liệu liên quan; xác định tác nhân, chức
+năng và luồng nghiệp vụ.</p>
+<p><strong>Phân tích và thiết kế:</strong> Dùng UML để mô tả yêu cầu;
+thiết kế cơ sở dữ liệu quan hệ bằng sơ đồ thực thể - quan hệ.</p>
+<p><strong>Lập trình tăng dần:</strong> Xây dựng và kiểm tra từng nhóm
+chức năng theo mô hình MVC trên Visual Studio Code và XAMPP (Apache,
+PHP, MariaDB), sau đó tích hợp thành hệ thống hoàn chỉnh.</p>
+<p><strong>Kiểm thử:</strong> Kiểm thử chức năng theo từng vai trò bằng
+dữ liệu mẫu, gồm cả trường hợp nhập sai, truy cập sai quyền và liên kết
+hết hạn.</p>
+<p><strong>Quản lý mã nguồn:</strong> Dùng Git và GitHub để lưu trữ mã
+nguồn và theo dõi tiến độ.</p></td>
+</tr>
+<tr class="odd">
+<td colspan="3"><p><strong>8. KẾ HOẠCH THỰC HIỆN</strong></p>
+<table>
+<colgroup>
+<col style="width: 8%" />
+<col style="width: 17%" />
+<col style="width: 42%" />
+<col style="width: 31%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th><strong>Giai đoạn</strong></th>
+<th><strong>Thời gian<br />
+(từ ngày... đến ngày...)</strong></th>
+<th><strong>Nội dung, công việc thực hiện</strong></th>
+<th><strong>Kết quả dự kiến</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>1</td>
+<td>12/10 – 25/10</td>
+<td>Khảo sát quy trình tiếp nhận, phân công và xử lý sửa chữa; xác định
+nhóm người dùng và yêu cầu; phân tích chức năng.</td>
+<td>Danh sách yêu cầu chức năng, sơ đồ use case, thiết kế ban đầu của cơ
+sở dữ liệu.</td>
+</tr>
+<tr class="even">
+<td>2</td>
+<td>26/10 – 08/11</td>
+<td>Thiết kế cơ sở dữ liệu và giao diện; xây dựng khung MVC, đăng ký,
+đăng nhập, phân quyền; quản lý nhóm dịch vụ, dịch vụ, linh kiện và khách
+hàng.</td>
+<td>Khung ứng dụng chạy được; giao diện cơ bản; các chức năng tài khoản
+và danh mục.</td>
+</tr>
+<tr class="odd">
+<td>3</td>
+<td>09/11 – 22/11</td>
+<td>Xây dựng chức năng gửi yêu cầu kèm ảnh, quản lý thiết bị, phân công
+kỹ thuật viên, lịch làm việc, cập nhật trạng thái, báo cáo sửa chữa, báo
+giá và đánh giá.</td>
+<td>Hoàn thành quy trình xử lý yêu cầu đặt trên website từ tiếp nhận đến
+hoàn thành.</td>
+</tr>
+<tr class="even">
+<td>4</td>
+<td>23/11 – 06/12</td>
+<td>Xây dựng báo cáo thống kê, gợi ý phân công, hỗ trợ khách hàng, nhật
+ký hoạt động; hoàn thiện giao diện; cấu hình và triển khai lên
+hosting.</td>
+<td>Website chạy thử trực tuyến; năm loại báo cáo, xuất được tệp CSV,
+Excel, PDF.</td>
+</tr>
+<tr class="odd">
+<td>5</td>
+<td>07/12 – 27/12</td>
+<td>Hoàn thiện đơn đặt qua hotline: liên kết theo dõi, tự động phân
+công, định vị, phụ phí di chuyển; kiểm thử, sửa lỗi; hoàn thiện báo
+cáo.</td>
+<td>Hoàn thành nghiệp vụ hotline, 20 kịch bản kiểm thử, quyển báo cáo và
+kho mã nguồn GitHub.</td>
+</tr>
+</tbody>
+</table></td>
+</tr>
+<tr class="even">
+<td colspan="3"><p><strong>9. KẾT QUẢ DỰ KIẾN CỦA ĐỀ TÀI</strong></p>
+<p><strong>9.1. Sản phẩm ứng dụng:</strong></p>
+<blockquote>
+<p>• Nguyên mẫu (prototype): ☐</p>
+<p>• Chương trình máy tính: ☑</p>
+<p>• Quy trình công nghệ: ☐</p>
+<p>• Sơ đồ, bản thiết kế: ☐</p>
+<p>• Sản phẩm khác: Website chạy thử tại
+https://dienlanhtainha.wuaze.com/</p>
+</blockquote>
+<p><strong>9.2. Kết quả khác:</strong></p>
+<blockquote>
+<p>• Tài liệu phân tích, thiết kế hệ thống: sơ đồ use case, trạng thái,
+tuần tự và thực thể - quan hệ.</p>
+<p>• Cơ sở dữ liệu gồm 18 bảng quản lý người dùng, dịch vụ, thiết bị,
+yêu cầu, báo giá, lịch, linh kiện, đánh giá, hỗ trợ và nhật ký.</p>
+<p>• Kết quả kiểm thử các chức năng chính theo 20 kịch bản.</p>
+<p>• Mã nguồn và tài liệu trên GitHub:
+https://github.com/dinhthaitaitv84-lab/cn-da23ttd-dinhthaitai-dienlanh-thaitai</p>
+<p>• Quyển báo cáo đồ án theo quy định của Khoa.</p>
+</blockquote></td>
+</tr>
+</tbody>
+</table>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th><p><strong>Giảng viên hướng dẫn</strong></p>
+<p><em>(Ký, họ và tên)</em></p></th>
+<th><p><em>Vĩnh Long, ngày ... tháng ... năm ...</em></p>
+<p><strong>Sinh viên thực hiện</strong></p>
+<p><em>(Ký, họ và tên)</em></p></th>
+</tr>
+</thead>
+<tbody>
+</tbody>
+</table>
+</body>
+</html>
