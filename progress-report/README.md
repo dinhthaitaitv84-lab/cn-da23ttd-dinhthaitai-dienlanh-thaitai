@@ -1,6 +1,6 @@
 # Báo cáo tiến độ
 
-Mỗi tệp ứng với một giai đoạn trong kế hoạch của [đề cương chi tiết](../thesis/pdf/DCCT_DinhThaiTai.pdf).
+Giai đoạn 1 đến 4 ứng với tuần 1 đến 4 trong kế hoạch của [đề cương chi tiết](../thesis/pdf/DCCT_DinhThaiTai.pdf). Giai đoạn 5 ghi lại phần hoàn thiện sau kế hoạch.
 
 | Giai đoạn | Thời gian | Báo cáo |
 | --- | --- | --- |
