@@ -5,7 +5,12 @@
 | Thông tin | Nội dung |
 | --- | --- |
 | Người thực hiện | Đinh Thái Tài |
-| Giảng viên hướng dẫn | Dương Ngọc Vân Khanh |
+| MSSV | 110123170 |
+| Lớp | DA23TTD |
+| Email | dinhthaitaitv84@gmail.com |
+| Điện thoại | 0355527497 |
+| Giảng viên hướng dẫn | ThS. Dương Ngọc Vân Khanh |
+| Website chạy thử | <https://dienlanhtainha.wuaze.com/> |
 
 ## 1. Giới thiệu
 
@@ -76,7 +81,17 @@ scr/
 
 setup/
 ├── database.sql       # Khởi tạo cơ sở dữ liệu
-└── migration_*.sql    # Cập nhật cấu trúc cho cơ sở dữ liệu hiện có
+├── migration_*.sql    # Cập nhật cấu trúc cho cơ sở dữ liệu hiện có
+└── seed_*.sql         # Dữ liệu mẫu
+
+progress-report/       # Báo cáo tiến độ theo từng giai đoạn
+
+thesis/
+├── doc/               # Đề cương chi tiết và báo cáo (.docx)
+├── pdf/               # Đề cương chi tiết và báo cáo (.pdf)
+├── html/              # Đề cương chi tiết dạng web
+├── abs/               # Bài thuyết trình (.pptx)
+└── refs/              # Danh mục tài liệu tham khảo
 ```
 
 Các nhóm dữ liệu chính gồm tài khoản và vai trò, danh mục và dịch vụ, thiết bị, yêu cầu và lịch sử trạng thái, kỹ thuật viên và lịch làm việc, báo cáo sửa chữa, vật tư, báo giá, đánh giá và hỗ trợ.

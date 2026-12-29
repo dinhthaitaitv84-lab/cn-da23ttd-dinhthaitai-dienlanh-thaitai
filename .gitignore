@@ -12,6 +12,5 @@ scr/config/config.local.php
 # Cá nhân
 .vscode/
 .DS_Store
-Thumbs.dbthesis/
-thesis/
+Thumbs.db
 setup/seed_service_accounts.sql
